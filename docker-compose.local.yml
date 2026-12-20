@@ -52,13 +52,67 @@ services:
       # MKON gateway in front of the MV110 modules.
       MODBUS_HOST: ${MODBUS_HOST:-192.168.1.31}
 
+      MODBUS_PORT: ${MODBUS_PORT:-502}
+
+      MODBUS_TIMEOUT_SECONDS: ${MODBUS_TIMEOUT_SECONDS:-2}
+
       # Addresses searched for modules. A module added later within this
       # range is picked up without a restart; widen it if needed.
       MODBUS_UNITS: ${MODBUS_UNITS:-2-16}
 
+      # Limits given to a newly discovered sensor, in °C. Set per chamber
+      # from the dashboard afterwards.
+      DEFAULT_MIN_TEMP: ${DEFAULT_MIN_TEMP:-2}
+
+      DEFAULT_MAX_TEMP: ${DEFAULT_MAX_TEMP:-6}
+
+      ALARM_HYSTERESIS_C: ${ALARM_HYSTERESIS_C:-0.3}
+
+      # Intervals offered by the dashboard; the chosen one is stored in the DB.
+      POLL_INTERVAL_CHOICES: ${POLL_INTERVAL_CHOICES:-1,5,10,30}
+
+      # Retention of raw readings and their summaries.
+      ROLLUP_BUCKET_SECONDS: ${ROLLUP_BUCKET_SECONDS:-300}
+
+      ROLLUP_EVERY_SECONDS: ${ROLLUP_EVERY_SECONDS:-3600}
+
+      RAW_RETENTION_DAYS: ${RAW_RETENTION_DAYS:-14}
+
+      ROLLUP_RETENTION_DAYS: ${ROLLUP_RETENTION_DAYS:-0}
+
+      PRUNE_CHUNK_ROWS: ${PRUNE_CHUNK_ROWS:-5000}
+
       # Requests arrive through the proxy as same-origin, so these matter only
       # when something calls port 8000 directly.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+
+      # Email alerts through Yandex external SMTP. Empty values disable
+      # sending; put credentials in the root .env (gitignored) or the shell.
+      SMTP_HOST: ${SMTP_HOST:-smtp.yandex.ru}
+
+      SMTP_PORT: ${SMTP_PORT:-465}
+
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+
+      SMTP_TO: ${SMTP_TO:-}
+
+      SMTP_FROM: ${SMTP_FROM:-}
+
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Fridge Monitor}
+
+      NOTIFY_ON_RECOVERY: ${NOTIFY_ON_RECOVERY:-true}
+
+      ALERT_UTC_OFFSET_HOURS: ${ALERT_UTC_OFFSET_HOURS:-3}
+
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-15}
+
+      SMTP_POLL_SECONDS: ${SMTP_POLL_SECONDS:-5}
+
+      SMTP_MAX_ATTEMPTS: ${SMTP_MAX_ATTEMPTS:-5}
+
+      SMTP_RETRY_BASE_SECONDS: ${SMTP_RETRY_BASE_SECONDS:-30}
 
     volumes:
       # Keeps the database across container recreates.

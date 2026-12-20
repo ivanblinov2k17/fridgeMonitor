@@ -2,8 +2,9 @@
 
 Both pollers feed readings through sync(): it opens an event when an alarm
 starts, closes it when the alarm clears, and leaves an already-open one
-alone. Nothing here sends anything - it only records, so a notification
-added later has a start, an end and a peak to talk about.
+alone. Events are recorded in the same transaction as notification outbox
+rows; the worker in app.services.notifications mails them later, so a slow
+SMTP server never delays polling and a restart does not lose an alert.
 """
 
 import logging
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.device import Device
 from app.models.event import Event
+from app.services import notifications
 
 
 log = logging.getLogger("alarms")
@@ -118,6 +120,7 @@ async def sync(
     }
 
     result: dict[int, str | None] = {}
+    opened: list[Event] = []
 
     for device, status, temperature in readings:
 
@@ -132,6 +135,7 @@ async def sync(
 
             if open_event is not None:
                 open_event.ended_at = now
+                await notifications.enqueue_recovery(db, open_event, now)
                 log.info(
                     "Alarm cleared on %s (%s): %s",
                     device.name, device.id, open_event.kind,
@@ -148,18 +152,28 @@ async def sync(
 
         if open_event is not None:
             # Changed into a different alarm, e.g. too warm then a break.
+            # The old event closes silently: the new alarm email right away
+            # says what is wrong, and a "cleared" letter for the previous
+            # kind in the same batch would only contradict it.
             open_event.ended_at = now
 
-        db.add(
-            Event(
-                device_id=device.id,
-                kind=kind,
-                started_at=now,
-                value=temperature,
-                peak=temperature,
-            )
+        new_event = Event(
+            device_id=device.id,
+            kind=kind,
+            started_at=now,
+            value=temperature,
+            peak=temperature,
         )
+        db.add(new_event)
+        opened.append(new_event)
 
         log.info("Alarm on %s (%s): %s", device.name, device.id, kind)
+
+    if opened and notifications.enabled():
+        # The outbox row needs the event id, which SQLite assigns on insert.
+        await db.flush()
+
+        for event in opened:
+            await notifications.enqueue_alarm(db, event, now)
 
     return result
