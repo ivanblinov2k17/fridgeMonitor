@@ -50,6 +50,7 @@ async def init_db():
         device,
         event,
         measurement,
+        notification,
         rollup,
         setting,
     )
