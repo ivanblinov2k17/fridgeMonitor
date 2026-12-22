@@ -108,15 +108,17 @@ async def enqueue_recovery(db: AsyncSession, event: Event, now: datetime) -> Non
     if not enabled() or not settings.NOTIFY_ON_RECOVERY:
         return
 
-    # Only for alarms the recipients were actually told about: an event
-    # opened before mail was configured has no alarm email, and "cleared"
-    # on its own would only confuse.
+    # Only for alarms the recipients will actually be told about: an event
+    # opened before mail was configured has no alarm email, and one whose
+    # alarm email failed for good has none either. A "cleared" letter on
+    # its own would only confuse.
     told = (
         await db.execute(
             select(Notification.id)
             .where(
                 Notification.event_id == event.id,
                 Notification.kind == ALARM,
+                Notification.status != FAILED,
             )
             .limit(1)
         )

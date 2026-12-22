@@ -171,9 +171,14 @@ async def prune_raw(now: datetime | None = None) -> int:
         if summarised_until.tzinfo is None:
             summarised_until = summarised_until.replace(tzinfo=timezone.utc)
 
-        # The newest summarised bucket itself stays until its own rows are
-        # past the window, hence the earlier of the two.
-        cutoff = min(cutoff, summarised_until)
+        # The whole newest summarised bucket is safe to delete once its end
+        # is past the window. Clamping to the bucket start instead would
+        # leave that bucket's raw rows in the database forever when polling
+        # stops (nothing newer is ever summarised).
+        summarised_end = summarised_until + timedelta(
+            seconds=settings.ROLLUP_BUCKET_SECONDS
+        )
+        cutoff = min(cutoff, summarised_end)
 
     return await _delete_in_chunks(
         "measurements", "created_at", cutoff, "Pruned %s raw readings"
