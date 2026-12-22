@@ -226,6 +226,23 @@ module addresses and `tools/mv110_probe.py` prints one module's readings.
   `PATCH /devices/1` с `{"max_temp": -25}` при текущей температуре около
   −20 °C — в течение нескольких секунд придёт письмо о превышении порога.
 
+## Тесты
+
+Бэкенд — стандартный `unittest`, отдельная SQLite в памяти, реальная база и
+SMTP не затрагиваются:
+
+```
+cd backend
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Фронтенд — Vitest (утилиты, стор, схема, переподключение WebSocket):
+
+```
+cd fridge-monitor-ui
+npm test
+```
+
 ## Configuration
 
 Backend (`backend/.env`):

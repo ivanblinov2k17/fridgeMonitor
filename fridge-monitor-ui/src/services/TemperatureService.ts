@@ -14,12 +14,18 @@ class TemperatureService {
 
   start() {
     this.stopped = false;
-    this.connect();
+
+    if (!this.socket || this.socket.readyState === WebSocket.CLOSED) {
+      this.connect();
+    }
   }
 
   stop() {
     this.stopped = true;
-    this.socket?.close();
+    const socket = this.socket;
+    this.socket = undefined;
+    socket?.close();
+    this.setConnected(false);
   }
 
   isConnected() {
@@ -42,14 +48,24 @@ class TemperatureService {
   private connect() {
     if (this.stopped) return;
 
-    this.socket = new WebSocket(WS_URL);
+    const socket = new WebSocket(WS_URL);
+    this.socket = socket;
 
-    this.socket.onopen = () => {
+    socket.onopen = () => {
+      if (this.socket !== socket) return;
       this.setConnected(true);
     };
 
-    this.socket.onmessage = (event) => {
-      const data = JSON.parse(event.data) as TemperatureEvent;
+    socket.onmessage = (event) => {
+      if (this.socket !== socket) return;
+
+      let data: TemperatureEvent;
+
+      try {
+        data = JSON.parse(event.data) as TemperatureEvent;
+      } catch {
+        return;
+      }
 
       temperatureStore.setStatus(data.device_id, data.status ?? 'ok');
       temperatureStore.setAlarm(data.device_id, data.alarm ?? null);
@@ -67,15 +83,23 @@ class TemperatureService {
       temperatureStore.add(data.device_id, point);
     };
 
-    this.socket.onerror = () => {
+    socket.onerror = () => {
+      if (this.socket !== socket) return;
       this.setConnected(false);
     };
 
-    this.socket.onclose = () => {
+    socket.onclose = () => {
+      // A socket stopped or replaced by start() must not touch the new one
+      // or schedule a second reconnect loop.
+      if (this.socket !== socket) return;
+
+      this.socket = undefined;
       this.setConnected(false);
 
       if (!this.stopped) {
-        setTimeout(() => this.connect(), 3000);
+        setTimeout(() => {
+          if (!this.stopped && !this.socket) this.connect();
+        }, 3000);
       }
     };
   }
