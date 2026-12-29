@@ -23,3 +23,28 @@ services:
       - ./data:/app/data
 
     restart: unless-stopped
+
+  backup:
+
+    image: fridge-monitor-api
+
+    build:
+      context: .
+
+    command: ["python", "/app/scripts/backup.py"]
+
+    environment:
+      BACKUP_DB_PATH: /app/data/fridge.db
+      BACKUP_DIR: /backups
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_KEEP_COUNT: ${BACKUP_KEEP_COUNT:-14}
+      BACKUP_COMPRESS: ${BACKUP_COMPRESS:-true}
+
+    volumes:
+      - ./data:/app/data
+      - ../backups:/backups
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped

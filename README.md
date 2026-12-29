@@ -226,6 +226,39 @@ module addresses and `tools/mv110_probe.py` prints one module's readings.
   `PATCH /devices/1` с `{"max_temp": -25}` при текущей температуре около
   −20 °C — в течение нескольких секунд придёт письмо о превышении порога.
 
+## Резервные копии
+
+В `docker-compose.local.yml` (и в `backend/docker-compose.yml`) есть отдельный
+сервис `backup`. Он запускает `backend/scripts/backup.py` — скрипт без
+сторонних зависимостей, который делает согласованный снимок SQLite через
+`Connection.backup()`, проверяет его `PRAGMA integrity_check` и пишет в
+`backups/` на хосте (отдельно от `backend/data`).
+
+Скрипт также можно запускать вручную или из cron:
+
+```
+cd backend
+python scripts/backup.py --once
+```
+
+| Переменная | По умолчанию | Назначение |
+| --- | --- | --- |
+| `BACKUP_DB_PATH` | из `DATABASE_URL` | Файл SQLite для копирования |
+| `BACKUP_DIR` | `./backups` (в compose `/backups`) | Куда складывать копии |
+| `BACKUP_INTERVAL_SECONDS` | `86400` | Пауза между копиями; `0` — один запуск и выход |
+| `BACKUP_KEEP_COUNT` | `14` | Сколько последних копий хранить; `0` — не удалять |
+| `BACKUP_COMPRESS` | `true` | Сжимать копии в `.db.gz`; `false` — писать `.db` |
+
+По умолчанию копии создаются в `.db.gz`. Для ежемесячного бэкапа в корневом
+`.env` можно задать `BACKUP_INTERVAL_SECONDS=2592000` (30 дней) и, например,
+`BACKUP_KEEP_COUNT=12`. Бэкап делается сразу при запуске сервиса и далее
+через указанный интервал.
+
+Восстановление: остановить стек, распаковать выбранную копию
+(`gzip -dc backups/fridge-....db.gz > backend/data/fridge.db` или 7-Zip на
+Windows), удалить старые `fridge.db-wal`/`fridge.db-shm`, если есть, и
+запустить стек снова.
+
 ## Тесты
 
 Бэкенд — стандартный `unittest`, отдельная SQLite в памяти, реальная база и
