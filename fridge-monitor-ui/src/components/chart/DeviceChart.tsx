@@ -197,8 +197,11 @@ export default function DeviceChart({
   const [period, setPeriod] = useState<PeriodKey>('1h');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasData, setHasData] = useState(false);
 
   const hours = periodHours(period);
+  const activePeriodLabel =
+    PERIODS.find((option) => option.key === period)?.label ?? '';
 
   // Keep the values read by the store subscription and the fetch effect in
   // sync with the latest props/state without re-subscribing on every change.
@@ -224,6 +227,7 @@ export default function DeviceChart({
     // The store already holds the last hour, so the default view can paint
     // right away while the request refreshes it.
     points.current = requestedHours === 1 ? storePoints : [];
+    setHasData(points.current.length > 0);
     applyChartData(chart.current, points.current, requestedHours, limitsRef.current);
 
     getDeviceHistory(deviceId, requestedHours)
@@ -237,6 +241,7 @@ export default function DeviceChart({
         // in flight are not lost.
         const live = Array.from(temperatureStore.getHistory(deviceId));
         points.current = mergeSortedPoints(fetched, live);
+        setHasData(points.current.length > 0);
         applyChartData(chart.current, points.current, requestedHours, limitsRef.current);
         setLoading(false);
       })
@@ -343,6 +348,7 @@ export default function DeviceChart({
       const live = Array.from(temperatureStore.getHistory(deviceId));
       const merged = mergeSortedPoints(basePoints.current, live);
       points.current = merged;
+      setHasData(merged.length > 0);
 
       if (chart.current) {
         applyChartData(chart.current, merged, hoursRef.current, limitsRef.current);
@@ -356,6 +362,8 @@ export default function DeviceChart({
       chart.current = null;
     };
   }, [deviceId, minLimit, maxLimit]);
+
+  const showEmpty = !loading && !error && !hasData;
 
   return (
     <div className="chart-panel device-chart">
@@ -404,10 +412,38 @@ export default function DeviceChart({
         ) : null}
       </div>
 
-      <div
-        className="chart-panel__canvas chart-canvas device-chart__canvas"
-        ref={container}
-      />
+      <div className="device-chart__plot">
+        <div
+          className="chart-panel__canvas chart-canvas device-chart__canvas"
+          ref={container}
+        />
+
+        {showEmpty && (
+          <div className="device-chart__empty" role="status">
+            <span className="device-chart__empty-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 3v18h18" />
+                <path d="m7 15 4-4 3 3 5-6" />
+                <circle cx="11" cy="11" r="1" fill="currentColor" stroke="none" />
+                <circle cx="14" cy="14" r="1" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <p className="device-chart__empty-title">Показаний пока нет</p>
+            <p className="device-chart__empty-hint">
+              За период {activePeriodLabel} датчик не передавал данные. Возможно,
+              он ещё не опрашивался или нет связи с модулем — попробуйте выбрать
+              другой период.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
