@@ -1030,6 +1030,141 @@
   color: var(--text);
 }
 
+.device-dialog__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.device-dialog__edit-btn {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.device-dialog__edit-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.device-dialog__edit-btn:hover {
+  background: var(--code-bg);
+  color: var(--accent);
+}
+
+.device-dialog__edit-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Inline rename form in the dialog header */
+.device-dialog__name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.device-dialog__name-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.device-dialog__name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 150px;
+  min-width: 0;
+  max-width: 260px;
+  font-size: 0.66rem;
+  color: var(--text);
+}
+
+.device-dialog__name-field input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.device-dialog__name-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.device-dialog__name-field input:disabled {
+  opacity: 0.6;
+}
+
+.device-dialog__name-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.device-dialog__name-save,
+.device-dialog__name-cancel {
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    opacity 0.15s;
+}
+
+.device-dialog__name-save {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.device-dialog__name-cancel {
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+  color: var(--text-h);
+}
+
+.device-dialog__name-cancel:hover:not(:disabled) {
+  border-color: var(--accent-border);
+}
+
+.device-dialog__name-save:disabled,
+.device-dialog__name-cancel:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.device-dialog__name-error {
+  font-size: 0.74rem;
+  color: #dc2626;
+}
+
 .device-dialog__now {
   display: flex;
   align-items: center;
@@ -1664,22 +1799,6 @@
   border-color: #dc2626;
 }
 
-/* Редактирование названия и расположения */
-.device-info__field {
-  flex: 1 1 180px;
-  max-width: 260px;
-}
-
-.device-info .limits-panel__field input {
-  max-width: none;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.device-info .limits-panel__row {
-  align-items: flex-end;
-}
-
 @media (prefers-color-scheme: dark) {
   .fridge-card__menu-item--danger {
     color: #f87171;
@@ -1690,7 +1809,8 @@
     color: #f87171;
   }
 
-  .device-form__error {
+  .device-form__error,
+  .device-dialog__name-error {
     color: #f87171;
   }
 }
@@ -1712,6 +1832,11 @@
   .device-form,
   .confirm-dialog__body {
     padding: 16px;
+  }
+
+  .device-dialog__name-field {
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 
