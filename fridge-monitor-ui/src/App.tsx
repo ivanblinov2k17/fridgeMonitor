@@ -200,9 +200,9 @@ export default function App() {
               </div>
 
               <AverageChart deviceIds={deviceIds} />
-              <EventLog />
               <ExportPanel devices={devices} />
               <SettingsPanel />
+              <EventLog />
             </section>
           )}
         </>
