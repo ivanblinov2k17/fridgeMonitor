@@ -85,6 +85,71 @@
   min-width: 0;
 }
 
+.device-chart__zoom {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0.82;
+  pointer-events: none;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.device-chart__zoom svg {
+  width: 13px;
+  height: 13px;
+}
+
+.device-chart__zoom--active {
+  border-color: var(--accent-border);
+  color: var(--accent);
+  opacity: 1;
+  padding-right: 4px;
+}
+
+.device-chart__zoom-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.device-chart__zoom-reset {
+  pointer-events: auto;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 3px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.device-chart__zoom-reset:hover {
+  filter: brightness(1.08);
+}
+
+.device-chart__zoom-reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .device-chart__empty {
   position: absolute;
   inset: 0;
@@ -139,5 +204,12 @@
 
   .device-chart__note--error {
     color: #f87171;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-chart__zoom,
+  .device-chart__zoom-reset {
+    transition: none;
   }
 }

@@ -14,6 +14,12 @@ import './DeviceChart.css';
 
 const HOUR_SECONDS = 3600;
 const CHART_HEIGHT = 280;
+const MAX_ZOOM = 24;
+
+interface TimeWindow {
+  min: number;
+  max: number;
+}
 
 const TEMPERATURE_COLOR = '#2563eb';
 const AVERAGE_COLOR = '#f59e0b';
@@ -156,21 +162,51 @@ function toUPlotData(points: TemperaturePoint[], limits: Limits): uPlot.AlignedD
   return columns as uPlot.AlignedData;
 }
 
+function clampZoom(zoom: TimeWindow | null, full: TimeWindow): TimeWindow | null {
+  if (!zoom) return null;
+
+  const fullSpan = full.max - full.min;
+  const span = Math.min(
+    fullSpan,
+    Math.max(fullSpan / MAX_ZOOM, zoom.max - zoom.min),
+  );
+
+  let min = zoom.min;
+  let max = min + span;
+
+  if (min < full.min) {
+    min = full.min;
+    max = min + span;
+  }
+
+  if (max > full.max) {
+    max = full.max;
+    min = max - span;
+  }
+
+  return { min, max };
+}
+
 function applyChartData(
   chart: uPlot | null,
   allPoints: TemperaturePoint[],
   hours: number,
   limits: Limits,
-) {
-  if (!chart) return;
+  zoom: TimeWindow | null,
+): TimeWindow | null {
+  if (!chart) return null;
 
   const visible = clampToWindow(allPoints, hours);
   chart.setData(toUPlotData(visible, limits));
 
   const last = visible.at(-1);
   const end = last ? last.time / 1000 : Date.now() / 1000;
+  const full = { min: end - hours * HOUR_SECONDS, max: end };
+  const clamped = clampZoom(zoom, full);
 
-  chart.setScale('x', { min: end - hours * HOUR_SECONDS, max: end });
+  chart.setScale('x', clamped ?? full);
+
+  return full;
 }
 
 function formatValue(_u: uPlot, value: number | null): string {
@@ -193,11 +229,24 @@ export default function DeviceChart({
   const points = useRef<TemperaturePoint[]>([]);
   const hoursRef = useRef<number>(periodHours('1h'));
   const limitsRef = useRef<Limits>({ min: minLimit, max: maxLimit });
+  const fullWindowRef = useRef<TimeWindow | null>(null);
+  const zoomWindowRef = useRef<TimeWindow | null>(null);
 
   const [period, setPeriod] = useState<PeriodKey>('1h');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasData, setHasData] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
+
+  function resetZoom() {
+    zoomWindowRef.current = null;
+    setZoomLevel(1);
+
+    const full = fullWindowRef.current;
+    if (chart.current && full) {
+      chart.current.setScale('x', full);
+    }
+  }
 
   const hours = periodHours(period);
   const activePeriodLabel =
@@ -222,13 +271,21 @@ export default function DeviceChart({
 
     setLoading(true);
     setError(null);
+    zoomWindowRef.current = null;
+    setZoomLevel(1);
 
     basePoints.current = [];
     // The store already holds the last hour, so the default view can paint
     // right away while the request refreshes it.
     points.current = requestedHours === 1 ? storePoints : [];
     setHasData(points.current.length > 0);
-    applyChartData(chart.current, points.current, requestedHours, limitsRef.current);
+    fullWindowRef.current = applyChartData(
+      chart.current,
+      points.current,
+      requestedHours,
+      limitsRef.current,
+      null,
+    );
 
     getDeviceHistory(deviceId, requestedHours)
       .then((history) => {
@@ -242,7 +299,13 @@ export default function DeviceChart({
         const live = Array.from(temperatureStore.getHistory(deviceId));
         points.current = mergeSortedPoints(fetched, live);
         setHasData(points.current.length > 0);
-        applyChartData(chart.current, points.current, requestedHours, limitsRef.current);
+        fullWindowRef.current = applyChartData(
+          chart.current,
+          points.current,
+          requestedHours,
+          limitsRef.current,
+          zoomWindowRef.current,
+        );
         setLoading(false);
       })
       .catch(() => {
@@ -330,7 +393,78 @@ export default function DeviceChart({
       container.current,
     );
     chart.current = instance;
-    applyChartData(instance, points.current, hoursRef.current, activeLimits);
+    fullWindowRef.current = applyChartData(
+      instance,
+      points.current,
+      hoursRef.current,
+      activeLimits,
+      zoomWindowRef.current,
+    );
+
+    // Trackpad pinch (Chrome sends wheel with ctrlKey) and Ctrl+wheel zoom
+    // the time axis around the cursor; double click resets the zoom.
+    const plotElement = container.current;
+
+    function handleWheel(event: WheelEvent) {
+      if (!event.ctrlKey && !event.metaKey) return;
+
+      const currentChart = chart.current;
+      const full = fullWindowRef.current;
+      if (!currentChart || !full) return;
+
+      event.preventDefault();
+
+      const current = zoomWindowRef.current ?? full;
+      const fullSpan = full.max - full.min;
+      const sensitivity = Math.abs(event.deltaY) < 20 ? 0.015 : 0.002;
+      const factor = Math.min(
+        2,
+        Math.max(0.5, Math.exp(event.deltaY * sensitivity)),
+      );
+      const newSpan = Math.min(
+        fullSpan,
+        Math.max(fullSpan / MAX_ZOOM, (current.max - current.min) * factor),
+      );
+
+      const over = plotElement.querySelector('.u-over');
+      const rect = (over ?? plotElement).getBoundingClientRect();
+      const fraction = Math.min(
+        1,
+        Math.max(0, (event.clientX - rect.left) / Math.max(1, rect.width)),
+      );
+
+      const anchor = current.min + fraction * (current.max - current.min);
+      let min = anchor - fraction * newSpan;
+      let max = min + newSpan;
+
+      if (min < full.min) {
+        min = full.min;
+        max = min + newSpan;
+      }
+
+      if (max > full.max) {
+        max = full.max;
+        min = max - newSpan;
+      }
+
+      if (newSpan >= fullSpan * 0.999) {
+        zoomWindowRef.current = null;
+        setZoomLevel(1);
+        currentChart.setScale('x', full);
+      } else {
+        const window = { min, max };
+        zoomWindowRef.current = window;
+        setZoomLevel(fullSpan / newSpan);
+        currentChart.setScale('x', window);
+      }
+    }
+
+    function handleDoubleClick() {
+      resetZoom();
+    }
+
+    plotElement.addEventListener('wheel', handleWheel, { passive: false });
+    plotElement.addEventListener('dblclick', handleDoubleClick);
 
     const resizeObserver = new ResizeObserver(() => {
       if (container.current && chart.current) {
@@ -351,12 +485,20 @@ export default function DeviceChart({
       setHasData(merged.length > 0);
 
       if (chart.current) {
-        applyChartData(chart.current, merged, hoursRef.current, limitsRef.current);
+        fullWindowRef.current = applyChartData(
+          chart.current,
+          merged,
+          hoursRef.current,
+          limitsRef.current,
+          zoomWindowRef.current,
+        );
       }
     });
 
     return () => {
       unsubscribe();
+      plotElement.removeEventListener('wheel', handleWheel);
+      plotElement.removeEventListener('dblclick', handleDoubleClick);
       resizeObserver.disconnect();
       chart.current?.destroy();
       chart.current = null;
@@ -417,6 +559,42 @@ export default function DeviceChart({
           className="chart-panel__canvas chart-canvas device-chart__canvas"
           ref={container}
         />
+
+        {hasData && (
+          <div
+            className={`device-chart__zoom${
+              zoomLevel > 1.01 ? ' device-chart__zoom--active' : ''
+            }`}
+            title="Сведите или разведите пальцы на тачпаде (или Ctrl + колесо), чтобы изменить масштаб. Двойной клик — сбросить."
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="11" cy="11" r="6" />
+              <path d="m20 20-3.5-3.5" />
+              <path d="M11 8v6M8 11h6" />
+            </svg>
+            <span className="device-chart__zoom-value">
+              {zoomLevel > 1.01 ? `×${zoomLevel.toFixed(1)}` : 'Масштаб'}
+            </span>
+            {zoomLevel > 1.01 && (
+              <button
+                type="button"
+                className="device-chart__zoom-reset"
+                onClick={resetZoom}
+              >
+                Сбросить
+              </button>
+            )}
+          </div>
+        )}
 
         {showEmpty && (
           <div className="device-chart__empty" role="status">
