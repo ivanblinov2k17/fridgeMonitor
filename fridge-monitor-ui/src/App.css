@@ -197,17 +197,14 @@
 }
 
 .fridge-card {
-  all: unset;
+  position: relative;
   box-sizing: border-box;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg);
-  cursor: pointer;
   transition:
     border-color 0.15s,
     box-shadow 0.15s,
@@ -220,9 +217,31 @@
   transform: translateY(-1px);
 }
 
+.fridge-card--menu-open {
+  z-index: 5;
+}
+
 .fridge-card--selected {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent-border);
+}
+
+.fridge-card__main {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.fridge-card__main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .fridge-card__top {
@@ -230,6 +249,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-right: 26px;
 }
 
 .fridge-card__name {
@@ -1184,12 +1204,6 @@
 }
 
 /* Карточка датчика: текстовая метка состояния, лимиты и приглашение открыть */
-.fridge-card:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-color: var(--accent-border);
-  box-shadow: var(--shadow);
-}
 
 .fridge-card__badge {
   align-self: flex-start;
@@ -1253,7 +1267,7 @@
 }
 
 .fridge-card:hover .fridge-card__more,
-.fridge-card:focus-visible .fridge-card__more {
+.fridge-card:focus-within .fridge-card__more {
   transform: translateX(2px);
 }
 
@@ -1294,23 +1308,422 @@
   font-weight: 500;
 }
 
+/* Карточка «Добавить датчик» */
+.fridge-card--add {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 174px;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+
+.fridge-card--add:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.fridge-card--add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fridge-card__add-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  line-height: 1;
+  font-weight: 400;
+}
+
+.fridge-card__add-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.fridge-card--add:hover .fridge-card__add-title {
+  color: var(--accent);
+}
+
+.fridge-card__add-hint {
+  font-size: 0.7rem;
+}
+
+/* Меню действий на карточке */
+.fridge-card__actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+}
+
+.fridge-card__menu-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text);
+  opacity: 0.7;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    opacity 0.15s;
+}
+
+.fridge-card__menu-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fridge-card__menu-btn:hover,
+.fridge-card__menu-btn[aria-expanded='true'] {
+  background: var(--code-bg);
+  color: var(--text-h);
+  opacity: 1;
+}
+
+.fridge-card__menu-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.fridge-card__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 178px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.fridge-card__menu-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-h);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fridge-card__menu-item svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.fridge-card__menu-item:hover,
+.fridge-card__menu-item:focus-visible {
+  background: var(--code-bg);
+  outline: none;
+}
+
+.fridge-card__menu-item--danger {
+  color: #b91c1c;
+}
+
+.fridge-card__menu-item--danger:hover,
+.fridge-card__menu-item--danger:focus-visible {
+  background: rgba(220, 38, 38, 0.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  .fridge-card__menu-item--danger {
+    color: #f87171;
+  }
+}
+
+/* Формы в модальных окнах: создание датчика и подтверждение удаления */
+.device-dialog__panel--form {
+  width: min(520px, 100%);
+}
+
+.device-dialog__panel--confirm {
+  width: min(560px, 100%);
+}
+
+.device-dialog__eyebrow--danger {
+  color: #b91c1c;
+}
+
+.device-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px 24px;
+}
+
+.device-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: var(--text);
+}
+
+.device-form__field input {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.device-form__field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.device-form__field input:disabled {
+  opacity: 0.6;
+}
+
+.device-form__error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #dc2626;
+}
+
+.device-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.device-form__cancel,
+.device-form__submit,
+.device-form__danger {
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 9px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    opacity 0.15s;
+}
+
+.device-form__cancel {
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+  color: var(--text-h);
+}
+
+.device-form__cancel:hover:not(:disabled) {
+  border-color: var(--accent-border);
+}
+
+.device-form__submit {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.device-form__danger {
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #fff;
+}
+
+.device-form__cancel:disabled,
+.device-form__submit:disabled,
+.device-form__danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.confirm-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+
+.confirm-dialog__text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.confirm-dialog__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.confirm-dialog__check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Удаление в карточке датчика */
+.device-dialog__danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.05);
+}
+
+.device-dialog__danger-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.device-dialog__danger-hint {
+  margin: 4px 0 0;
+  max-width: 52ch;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.device-dialog__delete {
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 9px 16px;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  border-radius: 8px;
+  background: var(--bg);
+  color: #b91c1c;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.device-dialog__delete:hover {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: #dc2626;
+}
+
+/* Редактирование названия и расположения */
+.device-info__field {
+  flex: 1 1 180px;
+  max-width: 260px;
+}
+
+.device-info .limits-panel__field input {
+  max-width: none;
+  width: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  .fridge-card__menu-item--danger {
+    color: #f87171;
+  }
+
+  .device-dialog__eyebrow--danger,
+  .device-dialog__delete {
+    color: #f87171;
+  }
+
+  .device-form__error {
+    color: #f87171;
+  }
+}
+
 @media (max-width: 520px) {
   .fridge-grid {
     grid-template-columns: 1fr;
   }
 
-  .fridge-card {
+  .fridge-card__main {
     padding: 14px;
+  }
+
+  .fridge-card--add {
+    min-height: 120px;
+    padding: 14px;
+  }
+
+  .device-form,
+  .confirm-dialog__body {
+    padding: 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fridge-card__more {
+  .fridge-card__more,
+  .fridge-card--add,
+  .fridge-card__menu-btn,
+  .device-form__cancel,
+  .device-form__submit,
+  .device-form__danger,
+  .device-dialog__delete {
     transition: none;
   }
 
   .fridge-card:hover .fridge-card__more,
-  .fridge-card:focus-visible .fridge-card__more {
+  .fridge-card:focus-within .fridge-card__more {
+    transform: none;
+  }
+
+  .fridge-card--add:hover {
     transform: none;
   }
 }

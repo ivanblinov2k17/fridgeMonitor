@@ -1,11 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.models.device import Device
 from app.models.event import Event
-from app.schemas.device import DeviceResponse, DeviceUpdate
+from app.models.measurement import Measurement
+from app.models.notification import Notification
+from app.models.rollup import MeasurementRollup
+from app.schemas.device import DeviceCreate, DeviceResponse, DeviceUpdate
 
 router = APIRouter(prefix="/devices", tags=["Devices"])
 
@@ -72,6 +75,41 @@ async def _get_or_404(db: AsyncSession, device_id: int) -> Device:
     return device
 
 
+@router.post("", response_model=DeviceResponse, status_code=201)
+async def create_device(
+    payload: DeviceCreate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Creates a mock device; the poller picks it up on its next cycle."""
+
+    highest = (
+        await db.execute(
+            select(func.max(Device.address)).where(Device.unit.is_(None))
+        )
+    ).scalar_one_or_none()
+
+    address = (highest or 0) + 1
+
+    while (
+        await db.execute(select(Device.id).where(Device.address == address))
+    ).scalar_one_or_none() is not None:
+        address += 1
+
+    device = Device(
+        name=payload.name,
+        address=address,
+        location=payload.location or "Без помещения",
+        min_temp=payload.min_temp,
+        max_temp=payload.max_temp,
+    )
+
+    db.add(device)
+    await db.commit()
+    await db.refresh(device)
+
+    return await _with_alarm(db, device)
+
+
 @router.get("/{device_id}", response_model=DeviceResponse)
 async def get_device(
     device_id: int,
@@ -120,3 +158,29 @@ async def update_device(
     await db.commit()
 
     return await _with_alarm(db, device)
+
+
+@router.delete("/{device_id}", status_code=204)
+async def delete_device(
+    device_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Removes a device together with its readings, events and outbox rows."""
+
+    device = await _get_or_404(db, device_id)
+    event_ids = select(Event.id).where(Event.device_id == device_id)
+
+    await db.execute(
+        delete(Notification).where(Notification.event_id.in_(event_ids))
+    )
+    await db.execute(delete(Event).where(Event.device_id == device_id))
+    await db.execute(
+        delete(MeasurementRollup).where(MeasurementRollup.device_id == device_id)
+    )
+    await db.execute(
+        delete(Measurement).where(Measurement.device_id == device_id)
+    )
+    await db.delete(device)
+    await db.commit()
+
+    return Response(status_code=204)

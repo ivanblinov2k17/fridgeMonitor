@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { getDevices } from './api/devices';
 import AverageChart from './components/chart/AverageChart';
+import AddDeviceDialog from './components/dashboard/AddDeviceDialog';
 import ChamberTable from './components/dashboard/ChamberTable';
+import ConfirmDeleteDialog from './components/dashboard/ConfirmDeleteDialog';
 import EventLog from './components/dashboard/EventLog';
 import ExportPanel from './components/dashboard/ExportPanel';
-import FridgeCard from './components/dashboard/FridgeCard';
+import FridgeCard, { AddFridgeCard } from './components/dashboard/FridgeCard';
 import Header from './components/dashboard/Header';
 import SettingsPanel from './components/dashboard/SettingsPanel';
 import ChamberDetail from './components/plan/ChamberDetail';
@@ -32,6 +34,8 @@ export default function App() {
   const [tab, setTab] = useState<'plan' | 'reports'>('plan');
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
   const [, tick] = useState(0);
   const devicesRef = useRef<Device[]>([]);
   const hadConnectionRef = useRef(false);
@@ -137,6 +141,28 @@ export default function App() {
     temperatureStore.setAlarm(updated.id, updated.alarm ?? null);
   }
 
+  function handleCreated(created: Device) {
+    devicesRef.current = [...devicesRef.current, created];
+    setDevices((current) => [...current, created]);
+    temperatureStore.setStatus(created.id, created.status ?? 'ok');
+    temperatureStore.setAlarm(created.id, created.alarm ?? null);
+    setAdding(false);
+  }
+
+  function handleDeleted(deletedId: number) {
+    setDevices((current) => current.filter((device) => device.id !== deletedId));
+    devicesRef.current = devicesRef.current.filter(
+      (device) => device.id !== deletedId,
+    );
+    setDeleteTarget(null);
+    setSelectedId((current) => (current === deletedId ? null : current));
+  }
+
+  function requestDelete(device: Device) {
+    setSelectedId(null);
+    setDeleteTarget(device);
+  }
+
   return (
     <div className="dashboard">
       <Header connected={connected} />
@@ -185,8 +211,11 @@ export default function App() {
                     device={device}
                     selected={device.id === selectedId}
                     onSelect={setSelectedId}
+                    onEdit={(item) => setSelectedId(item.id)}
+                    onRequestDelete={requestDelete}
                   />
                 ))}
+                <AddFridgeCard onAdd={() => setAdding(true)} />
               </div>
 
               <AverageChart deviceIds={deviceIds} />
@@ -201,6 +230,22 @@ export default function App() {
               device={selectedDevice}
               onSaved={applyDeviceUpdate}
               onClose={() => setSelectedId(null)}
+              onRequestDelete={requestDelete}
+            />
+          )}
+
+          {adding && (
+            <AddDeviceDialog
+              onClose={() => setAdding(false)}
+              onCreated={handleCreated}
+            />
+          )}
+
+          {deleteTarget && (
+            <ConfirmDeleteDialog
+              device={deleteTarget}
+              onCancel={() => setDeleteTarget(null)}
+              onDeleted={handleDeleted}
             />
           )}
         </>

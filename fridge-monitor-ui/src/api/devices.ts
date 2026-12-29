@@ -21,6 +21,24 @@ export interface DeviceUpdate {
     max_temp?: number | null;
 }
 
+export interface DeviceCreate {
+    name: string;
+    location?: string;
+    min_temp?: number | null;
+    max_temp?: number | null;
+}
+
+
+export async function createDevice(payload: DeviceCreate): Promise<Device> {
+
+    const response = await api.post<Device>(
+        "/devices",
+        payload,
+    );
+
+    return response.data;
+}
+
 
 export async function updateDevice(
     id: number,
@@ -33,4 +51,10 @@ export async function updateDevice(
     );
 
     return response.data;
+}
+
+
+export async function deleteDevice(id: number): Promise<void> {
+
+    await api.delete(`/devices/${id}`);
 }

@@ -3,11 +3,18 @@ import unittest
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.api.devices import get_devices, get_device, update_device
+from app.api.devices import (
+    create_device,
+    delete_device,
+    get_device,
+    get_devices,
+    update_device,
+)
 from app.core.database import AsyncSessionLocal
 from app.models.device import Device
 from app.models.event import Event
-from app.schemas.device import DeviceUpdate
+from app.models.measurement import Measurement
+from app.schemas.device import DeviceCreate, DeviceUpdate
 from tests.base import DatabaseTestCase
 
 
@@ -104,6 +111,42 @@ class DeviceApiTests(DatabaseTestCase):
                 await get_device(9999, db=db)
 
         self.assertEqual(caught.exception.status_code, 404)
+
+    async def test_create_mock_device_gets_next_free_address(self):
+        async with AsyncSessionLocal() as db:
+            created = await create_device(
+                DeviceCreate(
+                    name="  ХК №20 ",
+                    location=" Цех ",
+                    min_temp=2.0,
+                    max_temp=6.0,
+                ),
+                db=db,
+            )
+
+        self.assertEqual(created.name, "ХК №20")
+        self.assertEqual(created.location, "Цех")
+        self.assertEqual(created.unit, None)
+        self.assertEqual(created.address, 1)
+        self.assertEqual((created.min_temp, created.max_temp), (2.0, 6.0))
+
+    async def test_delete_device_removes_its_history(self):
+        now = self.device  # keeps the fixture used for the FK rows below
+        await self.save(
+            Measurement(device_id=now.id, temperature=5.0),
+            Event(device_id=now.id, kind="above_limit", value=7.0),
+        )
+
+        async with AsyncSessionLocal() as db:
+            await delete_device(now.id, db=db)
+
+        async with AsyncSessionLocal() as db:
+            self.assertIsNone(await db.get(Device, now.id))
+            measurements = (await db.execute(select(Measurement))).scalars().all()
+            events = (await db.execute(select(Event))).scalars().all()
+
+        self.assertEqual(measurements, [])
+        self.assertEqual(events, [])
 
 
 if __name__ == "__main__":
