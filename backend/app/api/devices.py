@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+import secrets
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.device import Device
 from app.models.event import Event
@@ -163,9 +166,26 @@ async def update_device(
 @router.delete("/{device_id}", status_code=204)
 async def delete_device(
     device_id: int,
+    password: str | None = Header(
+        default=None, alias="X-Admin-Password"
+    ),
     db: AsyncSession = Depends(get_db),
 ):
-    """Removes a device together with its readings, events and outbox rows."""
+    """Removes a device together with its readings, events and outbox rows.
+
+    Requires the admin password, and the dashboard keeps the delete controls
+    hidden so this cannot happen by accident.
+    """
+
+    expected = settings.ADMIN_PASSWORD
+
+    if not expected:
+        raise HTTPException(status_code=403, detail="Удаление отключено")
+
+    if not password or not secrets.compare_digest(password, expected):
+        raise HTTPException(
+            status_code=403, detail="Неверный пароль администратора"
+        )
 
     device = await _get_or_404(db, device_id)
     event_ids = select(Event.id).where(Event.device_id == device_id)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 
 import { deleteDevice } from '../../api/devices';
 
@@ -11,10 +12,10 @@ interface Props {
 }
 
 export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Props) {
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const onCancelRef = useRef(onCancel);
   const busyRef = useRef(busy);
 
@@ -31,7 +32,7 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
     const previousFocus = document.activeElement as HTMLElement | null;
 
     document.body.style.overflow = 'hidden';
-    cancelRef.current?.focus();
+    passwordRef.current?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && !busyRef.current) onCancelRef.current();
@@ -46,18 +47,31 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
     };
   }, []);
 
-  async function confirm() {
-    if (!acknowledged || busy) return;
+  async function confirm(event: React.FormEvent) {
+    event.preventDefault();
+
+    if (!password || busy) return;
 
     setBusy(true);
     setError(null);
 
     try {
-      await deleteDevice(device.id);
+      await deleteDevice(device.id, password);
       onDeleted(device.id);
-    } catch {
-      setError('Не удалось удалить датчик. Проверьте соединение с сервером.');
+    } catch (caught) {
+      const detail =
+        axios.isAxiosError(caught) && typeof caught.response?.data?.detail === 'string'
+          ? caught.response.data.detail
+          : null;
+
+      setError(
+        detail
+          ? detail
+          : 'Не удалось удалить датчик. Проверьте соединение с сервером.',
+      );
       setBusy(false);
+      passwordRef.current?.focus();
+      passwordRef.current?.select();
     }
   }
 
@@ -75,7 +89,7 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
         <header className="device-dialog__bar">
           <div className="device-dialog__heading">
             <span className="device-dialog__eyebrow device-dialog__eyebrow--danger">
-              Опасное действие
+              Доступ администратора
             </span>
             <h2 className="device-dialog__name" id="delete-device-title">
               Удалить датчик «{device.name}»?
@@ -83,7 +97,6 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
           </div>
 
           <button
-            ref={cancelRef}
             type="button"
             className="device-dialog__close"
             onClick={onCancel}
@@ -94,23 +107,26 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
           </button>
         </header>
 
-        <div className="confirm-dialog__body">
+        <form className="confirm-dialog__body" onSubmit={confirm}>
           <p className="confirm-dialog__text">
             Будут удалены сам датчик, вся его история показаний, журнал аварий и
             очередь уведомлений. Восстановить эти данные после удаления нельзя.
           </p>
 
-          <label className="confirm-dialog__check">
+          <label className="device-form__field">
+            <span>Пароль администратора</span>
             <input
-              type="checkbox"
-              checked={acknowledged}
+              ref={passwordRef}
+              type="password"
+              value={password}
+              autoComplete="off"
+              placeholder="Введите пароль"
               disabled={busy}
-              onChange={(event) => setAcknowledged(event.target.checked)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setError(null);
+              }}
             />
-            <span>
-              Понимаю, что история датчика «{device.name}» будет удалена
-              безвозвратно
-            </span>
           </label>
 
           {error && (
@@ -129,15 +145,14 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
               Отмена
             </button>
             <button
-              type="button"
+              type="submit"
               className="device-form__danger"
-              onClick={confirm}
-              disabled={!acknowledged || busy}
+              disabled={!password || busy}
             >
               {busy ? 'Удаление…' : 'Удалить навсегда'}
             </button>
           </div>
-        </div>
+        </form>
       </section>
     </div>
   );

@@ -25,6 +25,11 @@ class Settings(BaseSettings):
 
     MOCK_HISTORY_SEED: int = 42
 
+    # Password for deleting a device. The dashboard hides the delete
+    # controls; deletion is available only through the admin shortcut
+    # (Ctrl+Shift+Alt+D in an open device card) and this password.
+    ADMIN_PASSWORD: str = "fridge-admin"
+
     # Where readings come from: "mock" (random numbers, for the demo) or
     # "modbus" (MV110 modules behind an MKON gateway).
     POLLER: str = "mock"

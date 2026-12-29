@@ -137,8 +137,18 @@ class DeviceApiTests(DatabaseTestCase):
             Event(device_id=now.id, kind="above_limit", value=7.0),
         )
 
+        from app.core.config import settings
+
         async with AsyncSessionLocal() as db:
-            await delete_device(now.id, db=db)
+            with self.assertRaises(HTTPException) as caught:
+                await delete_device(now.id, password="wrong", db=db)
+
+        self.assertEqual(caught.exception.status_code, 403)
+
+        async with AsyncSessionLocal() as db:
+            await delete_device(
+                now.id, password=settings.ADMIN_PASSWORD, db=db
+            )
 
         async with AsyncSessionLocal() as db:
             self.assertIsNone(await db.get(Device, now.id))

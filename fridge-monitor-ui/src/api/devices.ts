@@ -54,7 +54,9 @@ export async function updateDevice(
 }
 
 
-export async function deleteDevice(id: number): Promise<void> {
+export async function deleteDevice(id: number, password: string): Promise<void> {
 
-    await api.delete(`/devices/${id}`);
+    await api.delete(`/devices/${id}`, {
+        headers: { 'X-Admin-Password': password },
+    });
 }

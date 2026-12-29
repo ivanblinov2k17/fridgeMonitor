@@ -127,6 +127,31 @@ export default function App() {
   const selectedDevice = devices.find((d) => d.id === selectedId);
   const deviceIds = useMemo(() => devices.map((d) => d.id), [devices]);
 
+  // Delete controls are hidden from the regular dashboard. An administrator
+  // opens the password-protected dialog from an open device card.
+  useEffect(() => {
+    function handleAdminShortcut(event: KeyboardEvent) {
+      if (
+        !event.ctrlKey ||
+        !event.shiftKey ||
+        !event.altKey ||
+        event.code !== 'KeyD'
+      ) {
+        return;
+      }
+
+      if (!selectedDevice) return;
+
+      event.preventDefault();
+      setSelectedId(null);
+      setDeleteTarget(selectedDevice);
+    }
+
+    window.addEventListener('keydown', handleAdminShortcut);
+
+    return () => window.removeEventListener('keydown', handleAdminShortcut);
+  }, [selectedDevice]);
+
   // Saving limits returns the device as it now stands, including whether
   // the change opened or cleared an alarm.
   function applyDeviceUpdate(updated: Device) {
@@ -156,11 +181,6 @@ export default function App() {
     );
     setDeleteTarget(null);
     setSelectedId((current) => (current === deletedId ? null : current));
-  }
-
-  function requestDelete(device: Device) {
-    setSelectedId(null);
-    setDeleteTarget(device);
   }
 
   return (
@@ -212,7 +232,6 @@ export default function App() {
                     selected={device.id === selectedId}
                     onSelect={setSelectedId}
                     onEdit={(item) => setSelectedId(item.id)}
-                    onRequestDelete={requestDelete}
                   />
                 ))}
                 <AddFridgeCard onAdd={() => setAdding(true)} />
@@ -230,7 +249,6 @@ export default function App() {
               device={selectedDevice}
               onSaved={applyDeviceUpdate}
               onClose={() => setSelectedId(null)}
-              onRequestDelete={requestDelete}
             />
           )}
 
