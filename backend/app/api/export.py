@@ -16,6 +16,7 @@ from fastapi.responses import Response
 from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.models.device import Device
 from app.models.measurement import Measurement
@@ -73,6 +74,9 @@ async def export_temperatures(
     if step not in ALLOWED_STEPS:
         raise HTTPException(400, f"step must be one of {sorted(ALLOWED_STEPS)}")
 
+    if not -14 * 60 <= tz_offset <= 14 * 60:
+        raise HTTPException(400, "tz_offset must be between -840 and 840 minutes")
+
     start, end = _as_utc(start), _as_utc(end)
 
     if end <= start:
@@ -105,8 +109,21 @@ async def export_temperatures(
 
     if raw_from is None:
         raw_from = end
-    elif raw_from.tzinfo is None:
-        raw_from = raw_from.replace(tzinfo=timezone.utc)
+    else:
+        if raw_from.tzinfo is None:
+            raw_from = raw_from.replace(tzinfo=timezone.utc)
+
+        # Rows are pruned on a summary-bucket boundary, but the oldest raw
+        # row that survived can be a few seconds later than that boundary.
+        # Align the handover down to the bucket start: otherwise the summary
+        # of the boundary bucket and the surviving raw rows in that same
+        # bucket are both included and the readings are counted twice.
+        if raw_from < end:
+            rollup_bucket = settings.ROLLUP_BUCKET_SECONDS
+            stamp = int(raw_from.timestamp())
+            raw_from = datetime.fromtimestamp(
+                stamp - stamp % rollup_bucket, timezone.utc
+            )
 
     rows = await db.execute(
         text(
