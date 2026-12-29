@@ -226,6 +226,32 @@ module addresses and `tools/mv110_probe.py` prints one module's readings.
   `PATCH /devices/1` с `{"max_temp": -25}` при текущей температуре около
   −20 °C — в течение нескольких секунд придёт письмо о превышении порога.
 
+## Резервные копии
+
+В `docker-compose.local.yml` (и в `backend/docker-compose.yml`) есть отдельный
+сервис `backup`. Он запускает `backend/scripts/backup.py` — скрипт без
+сторонних зависимостей, который делает согласованный снимок SQLite через
+`Connection.backup()`, проверяет его `PRAGMA integrity_check` и пишет в
+`backups/` на хосте (отдельно от `backend/data`).
+
+Скрипт также можно запускать вручную или из cron:
+
+```
+cd backend
+python scripts/backup.py --once
+```
+
+| Переменная | По умолчанию | Назначение |
+| --- | --- | --- |
+| `BACKUP_DB_PATH` | из `DATABASE_URL` | Файл SQLite для копирования |
+| `BACKUP_DIR` | `./backups` (в compose `/backups`) | Куда складывать копии |
+| `BACKUP_INTERVAL_SECONDS` | `86400` | Пауза между копиями; `0` — один запуск и выход |
+| `BACKUP_KEEP_COUNT` | `14` | Сколько последних копий хранить; `0` — не удалять |
+
+Восстановление: остановить стек, заменить `backend/data/fridge.db` выбранной
+копией (удалив старые `fridge.db-wal`/`fridge.db-shm`, если есть), запустить
+стек снова.
+
 ## Тесты
 
 Бэкенд — стандартный `unittest`, отдельная SQLite в памяти, реальная база и

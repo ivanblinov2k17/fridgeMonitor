@@ -120,6 +120,33 @@ services:
 
     restart: unless-stopped
 
+  backup:
+
+    # Small separate process that snapshots SQLite through the online backup
+    # API. Uses the backend image (the script is stdlib-only) and writes to
+    # ./backups on the host, outside backend/data.
+    image: fridge-monitor-api
+
+    build:
+      context: ./backend
+
+    command: ["python", "/app/scripts/backup.py"]
+
+    environment:
+      BACKUP_DB_PATH: /app/data/fridge.db
+      BACKUP_DIR: /backups
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_KEEP_COUNT: ${BACKUP_KEEP_COUNT:-14}
+
+    volumes:
+      - ./backend/data:/app/data
+      - ./backups:/backups
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
   frontend:
 
     image: fridge-monitor-ui

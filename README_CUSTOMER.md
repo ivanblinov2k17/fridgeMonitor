@@ -82,10 +82,23 @@ docker-compose -f docker-compose.local.yml up -d --build
   `/app/data/fridge.db`). Она сохраняется при перезапусках и пересоздании
   контейнеров. Не удаляйте папку `backend/data` — вместе с ней пропадёт
   история и настройки.
-- **Резервная копия**: остановите систему
-  (`docker compose -f docker-compose.local.yml down`), скопируйте файл
-  `backend/data/fridge.db` в надёжное место и запустите снова
-  (`... up -d`). Копировать файл на работающей системе не рекомендуется.
+- **Резервные копии**: сервис `backup` в `docker-compose.local.yml`
+  автоматически делает согласованные копии базы в папку `backups/` на
+  хосте (`fridge-ГГГГММДД-ЧЧММСС.db`), проверяет их целостность и удаляет
+  старые копии. Частота и глубина хранения задаются в корневом `.env`:
+  ```env
+  BACKUP_INTERVAL_SECONDS=86400
+  BACKUP_KEEP_COUNT=14
+  ```
+  `BACKUP_INTERVAL_SECONDS=0` — сделать один бэкап и выйти. Ручной запуск:
+  `docker compose -f docker-compose.local.yml run --rm backup python /app/scripts/backup.py --once`.
+  Копии лежат отдельно от `backend/data`, но их стоит периодически
+  переносить на другой диск/NAS или в облако.
+- **Восстановление из копии**: остановите стек
+  (`docker compose -f docker-compose.local.yml down`), сохраните текущую
+  `backend/data/fridge.db` на всякий случай, скопируйте выбранный файл из
+  `backups/` на её место, удалите `backend/data/fridge.db-wal` и
+  `fridge.db-shm` (если есть) и запустите стек снова (`... up -d`).
 - **Логи**: `docker compose -f docker-compose.local.yml logs -f backend`
   (выход из просмотра — Ctrl+C, система продолжает работать).
 - **Остановить**: `docker compose -f docker-compose.local.yml down`.
