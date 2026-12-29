@@ -126,6 +126,8 @@ export default function ChamberDetail({
         </header>
 
         <div className="device-dialog__body">
+          <DeviceInfoPanel device={device} onSaved={onSaved} />
+
           <DeviceChart
             deviceId={device.id}
             title="Температура"
@@ -133,8 +135,6 @@ export default function ChamberDetail({
             minLimit={device.min_temp ?? null}
             maxLimit={device.max_temp ?? null}
           />
-
-          <DeviceInfoPanel device={device} onSaved={onSaved} />
 
           <LimitsPanel device={device} onSaved={onSaved} />
 

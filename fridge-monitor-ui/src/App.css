@@ -536,6 +536,7 @@
 }
 
 .limits-panel__field input {
+  box-sizing: border-box;
   font: inherit;
   font-size: 0.85rem;
   padding: 7px 10px;
@@ -1502,6 +1503,8 @@
 }
 
 .device-form__field input {
+  box-sizing: border-box;
+  width: 100%;
   font: inherit;
   font-size: 0.9rem;
   padding: 9px 11px;
@@ -1670,6 +1673,11 @@
 .device-info .limits-panel__field input {
   max-width: none;
   width: 100%;
+  box-sizing: border-box;
+}
+
+.device-info .limits-panel__row {
+  align-items: flex-end;
 }
 
 @media (prefers-color-scheme: dark) {
