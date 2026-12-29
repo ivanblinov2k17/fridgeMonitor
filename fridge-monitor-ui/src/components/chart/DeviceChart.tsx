@@ -14,7 +14,8 @@ import './DeviceChart.css';
 
 const HOUR_SECONDS = 3600;
 const CHART_HEIGHT = 280;
-const MAX_ZOOM = 24;
+const MAX_ZOOM = 1000;
+const MIN_ZOOM_SPAN_SECONDS = 120;
 
 interface TimeWindow {
   min: number;
@@ -171,10 +172,8 @@ function clampZoom(zoom: TimeWindow | null, full: TimeWindow): TimeWindow | null
   if (!zoom) return null;
 
   const fullSpan = full.max - full.min;
-  const span = Math.min(
-    fullSpan,
-    Math.max(fullSpan / MAX_ZOOM, zoom.max - zoom.min),
-  );
+  const minSpan = Math.max(MIN_ZOOM_SPAN_SECONDS, fullSpan / MAX_ZOOM);
+  const span = Math.min(fullSpan, Math.max(minSpan, zoom.max - zoom.min));
 
   let min = zoom.min;
   let max = min + span;
@@ -227,26 +226,36 @@ function formatDay(seconds: number): string {
   return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}`;
 }
 
-function formatMoment(seconds: number): string {
+function formatMoment(seconds: number, withSeconds = false): string {
   const date = new Date(seconds * 1000);
-  return `${formatDay(seconds)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  const base = `${formatDay(seconds)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  return withSeconds ? `${base}:${pad2(date.getSeconds())}` : base;
 }
 
 function formatRange(window: TimeWindow): string {
   const span = window.max - window.min;
 
   // A multi-day window is easier to read as dates; a zoomed-in one needs
-  // hours and minutes.
+  // hours, minutes and, at the deepest zoom, seconds.
   if (span >= 36 * 3600) {
     return `${formatDay(window.min)} — ${formatDay(window.max)}`;
   }
 
+  const withSeconds = span < 600;
+
   if (formatDay(window.min) === formatDay(window.max)) {
     const end = new Date(window.max * 1000);
-    return `${formatMoment(window.min)} — ${pad2(end.getHours())}:${pad2(end.getMinutes())}`;
+    const endTime = `${pad2(end.getHours())}:${pad2(end.getMinutes())}${
+      withSeconds ? `:${pad2(end.getSeconds())}` : ''
+    }`;
+    return `${formatMoment(window.min, withSeconds)} — ${endTime}`;
   }
 
-  return `${formatMoment(window.min)} — ${formatMoment(window.max)}`;
+  return `${formatMoment(window.min, withSeconds)} — ${formatMoment(window.max, withSeconds)}`;
+}
+
+function formatZoomLevel(level: number): string {
+  return level >= 100 ? String(Math.round(level)) : level.toFixed(1);
 }
 
 export default function DeviceChart({
@@ -482,9 +491,13 @@ export default function DeviceChart({
         2,
         Math.max(0.5, Math.exp(event.deltaY * sensitivity)),
       );
+      const minSpan = Math.max(
+        MIN_ZOOM_SPAN_SECONDS,
+        fullSpan / MAX_ZOOM,
+      );
       const newSpan = Math.min(
         fullSpan,
-        Math.max(fullSpan / MAX_ZOOM, (current.max - current.min) * factor),
+        Math.max(minSpan, (current.max - current.min) * factor),
       );
 
       const over = plotElement.querySelector('.u-over');
@@ -552,13 +565,29 @@ export default function DeviceChart({
       setHasData(merged.length > 0);
 
       if (chart.current) {
+        // If the user is watching the live edge while zoomed, keep following
+        // new readings; an older window stays fixed for inspection.
+        let zoom = zoomWindowRef.current;
+        const previousFull = fullWindowRef.current;
+        const newest = merged.at(-1);
+
+        if (zoom && previousFull && newest) {
+          const newEnd = newest.time / 1000;
+          const span = zoom.max - zoom.min;
+
+          if (previousFull.max - zoom.max <= span * 0.02) {
+            const shift = Math.max(0, newEnd - previousFull.max);
+            zoom = { min: zoom.min + shift, max: zoom.max + shift };
+          }
+        }
+
         syncWindows(
           applyChartData(
             chart.current,
             merged,
             hoursRef.current,
             limitsRef.current,
-            zoomWindowRef.current,
+            zoom,
           ),
         );
       }
@@ -576,7 +605,13 @@ export default function DeviceChart({
 
   const showEmpty = !loading && !error && !hasData;
   const zoomed = visibleWindow != null && zoomLevel > 1.01;
-  const atMaxZoom = zoomed && zoomLevel >= MAX_ZOOM - 0.05;
+  const fullSpanForZoom = fullWindow ? fullWindow.max - fullWindow.min : 0;
+  const maxZoomForPeriod =
+    fullSpanForZoom > 0
+      ? fullSpanForZoom /
+        Math.max(MIN_ZOOM_SPAN_SECONDS, fullSpanForZoom / MAX_ZOOM)
+      : MAX_ZOOM;
+  const atMaxZoom = zoomed && zoomLevel >= maxZoomForPeriod * 0.995;
   const shownWindow = visibleWindow ?? fullWindow;
   const rangeText = shownWindow ? formatRange(shownWindow) : '';
 
@@ -671,8 +706,8 @@ export default function DeviceChart({
             <span className="device-chart__zoom-level">
               {zoomed
                 ? atMaxZoom
-                  ? `Макс. ×${MAX_ZOOM}`
-                  : `×${zoomLevel.toFixed(1)}`
+                  ? `Макс. ×${formatZoomLevel(maxZoomForPeriod)}`
+                  : `×${formatZoomLevel(zoomLevel)}`
                 : 'Весь период'}
             </span>
 
