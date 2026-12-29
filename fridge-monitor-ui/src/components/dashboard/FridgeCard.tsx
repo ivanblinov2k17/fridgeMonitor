@@ -2,7 +2,13 @@ import type { Device } from '../../types/temperature';
 
 import temperatureStore from '../../store';
 
-import { alarmLevel, isFault, statusLabel } from '../../utils/sensorStatus';
+import {
+  alarmLabel,
+  alarmLevel,
+  faultLevel,
+  isFault,
+  statusLabel,
+} from '../../utils/sensorStatus';
 import { formatTemperature } from '../../utils/temperature';
 
 interface Props {
@@ -14,11 +20,20 @@ interface Props {
 function formatLimits(device: Device): string {
   const { min_temp: low, max_temp: high } = device;
 
-  if (low == null && high == null) return 'No limits';
-  if (low == null) return `≤ ${high}°`;
-  if (high == null) return `≥ ${low}°`;
+  if (low == null && high == null) return 'Лимиты не заданы';
+  if (low == null) return `≤ ${high}°C`;
+  if (high == null) return `≥ ${low}°C`;
 
-  return `${low}…${high}°`;
+  return `${low}…${high}°C`;
+}
+
+function statusText(alarm: string | null, fault: boolean, sensorStatus: string): string {
+  if (alarm === 'above_limit') return 'Выше порога';
+  if (alarm === 'below_limit') return 'Ниже порога';
+  if (alarm) return alarmLabel(alarm);
+  if (fault) return statusLabel(sensorStatus);
+
+  return 'В норме';
 }
 
 export default function FridgeCard({ device, selected, onSelect }: Props) {
@@ -28,7 +43,11 @@ export default function FridgeCard({ device, selected, onSelect }: Props) {
 
   // The backend owns the alarm decision, so the card and the event log
   // can never disagree about whether a chamber is in alarm.
-  const status = alarmLevel(temperatureStore.getAlarm(device.id));
+  const alarm = temperatureStore.getAlarm(device.id);
+  const status = alarmLevel(alarm);
+  // A switched-off or not-yet-ready sensor is not an alarm, but it is not
+  // a healthy reading either: keep the badge grey instead of green.
+  const badgeStatus = fault && !alarm ? faultLevel(sensorStatus) : status;
 
   return (
     <button
@@ -38,19 +57,33 @@ export default function FridgeCard({ device, selected, onSelect }: Props) {
     >
       <div className="fridge-card__top">
         <span className="fridge-card__name">{device.name}</span>
-        <span className={`fridge-card__status fridge-card__status--${status}`} />
+        <span
+          className={`fridge-card__status fridge-card__status--${badgeStatus}`}
+          aria-hidden="true"
+        />
       </div>
 
       <div className={`fridge-card__temp${fault ? ' fridge-card__temp--fault' : ''}`}>
         {fault ? statusLabel(sensorStatus) : formatTemperature(temp)}
       </div>
 
+      <span className={`fridge-card__badge fridge-card__badge--${badgeStatus}`}>
+        {statusText(alarm, fault, sensorStatus)}
+      </span>
+
       <div className="fridge-card__meta">
-        <span>{device.location}</span>
-        <span>{device.unit != null ? `In ${device.channel}` : `Addr ${device.address}`}</span>
+        <span className="fridge-card__location">{device.location}</span>
+        <span className="fridge-card__source">
+          {device.unit != null ? `Вход ${device.channel}` : `Адрес ${device.address}`}
+        </span>
       </div>
 
-      <div className="fridge-card__limits">{formatLimits(device)}</div>
+      <div className="fridge-card__footer">
+        <span className="fridge-card__limits">{formatLimits(device)}</span>
+        <span className="fridge-card__more" aria-hidden="true">
+          Подробнее ›
+        </span>
+      </div>
     </button>
   );
 }

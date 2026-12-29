@@ -17,6 +17,14 @@ services:
         value: "5"
       - key: DEFAULT_DEVICES_COUNT
         value: "10"
+      # Demo mode on Render: the container disk is reset on every deploy,
+      # so seed a week of history for the mock devices on startup.
+      - key: POLLER
+        value: "mock"
+      - key: MOCK_HISTORY_DAYS
+        value: "7"
+      - key: MOCK_HISTORY_INTERVAL_SECONDS
+        value: "30"
       # Set to the static site's URL once it exists, e.g.
       # https://fridge-monitor-ui.onrender.com
       - key: CORS_ORIGINS

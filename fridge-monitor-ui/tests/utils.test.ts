@@ -53,10 +53,10 @@ describe('sensorStatus', () => {
   });
 
   it('has readable labels with fallbacks', () => {
-    expect(statusLabel('open_circuit')).toBe('Sensor break');
-    expect(statusLabel('something_new')).toBe('Fault');
-    expect(alarmLabel('above_limit')).toBe('Too warm');
-    expect(alarmLabel('something_new')).toBe('Alarm');
+    expect(statusLabel('open_circuit')).toBe('Обрыв датчика');
+    expect(statusLabel('something_new')).toBe('Авария');
+    expect(alarmLabel('above_limit')).toBe('Слишком тепло');
+    expect(alarmLabel('something_new')).toBe('Авария');
   });
 });
 

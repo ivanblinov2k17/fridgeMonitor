@@ -46,12 +46,12 @@ export default function LimitsPanel({ device, onSaved }: Props) {
     const max_temp = parseField(high);
 
     if (min_temp === undefined || max_temp === undefined) {
-      setError('Enter a number, or leave empty for no limit');
+      setError('Введите число или оставьте поле пустым, чтобы не следить за порогом.');
       return;
     }
 
     if (min_temp !== null && max_temp !== null && min_temp >= max_temp) {
-      setError('Lower limit must be below the upper one');
+      setError('Нижний порог должен быть меньше верхнего.');
       return;
     }
 
@@ -63,7 +63,7 @@ export default function LimitsPanel({ device, onSaved }: Props) {
       onSaved(updated);
       setSaved(true);
     } catch {
-      setError('Could not save. Is the backend reachable?');
+      setError('Не удалось сохранить. Проверьте связь с сервером.');
     } finally {
       setSaving(false);
     }
@@ -73,16 +73,16 @@ export default function LimitsPanel({ device, onSaved }: Props) {
     <form className="chart-panel limits-panel" onSubmit={save}>
       <div className="chart-panel__header">
         <div>
-          <h3 className="chart-panel__title">Alarm limits</h3>
+          <h3 className="chart-panel__title">Пороги тревоги</h3>
           <p className="chart-panel__subtitle">
-            For {device.name}. Leave a field empty to stop watching that end.
+            Для {device.name}. Оставьте поле пустым, чтобы не следить за этим порогом.
           </p>
         </div>
       </div>
 
       <div className="limits-panel__row">
         <label className="limits-panel__field">
-          <span>Low, °C</span>
+          <span>Нижний, °C</span>
           <input
             id={`limit-low-${device.id}`}
             type="number"
@@ -97,7 +97,7 @@ export default function LimitsPanel({ device, onSaved }: Props) {
         </label>
 
         <label className="limits-panel__field">
-          <span>High, °C</span>
+          <span>Верхний, °C</span>
           <input
             id={`limit-high-${device.id}`}
             type="number"
@@ -112,12 +112,12 @@ export default function LimitsPanel({ device, onSaved }: Props) {
         </label>
 
         <button type="submit" className="limits-panel__save" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? 'Сохранение…' : 'Сохранить'}
         </button>
       </div>
 
       {error && <p className="limits-panel__error">{error}</p>}
-      {saved && !error && <p className="limits-panel__saved">Saved</p>}
+      {saved && !error && <p className="limits-panel__saved">Сохранено</p>}
     </form>
   );
 }

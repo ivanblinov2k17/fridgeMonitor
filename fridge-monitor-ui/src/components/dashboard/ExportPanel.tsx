@@ -9,18 +9,18 @@ interface Props {
 }
 
 const STEPS = [
-  { value: 0, label: 'Every reading' },
-  { value: 60, label: '1 min average' },
-  { value: 300, label: '5 min average' },
-  { value: 900, label: '15 min average' },
-  { value: 1800, label: '30 min average' },
-  { value: 3600, label: '1 hour average' },
+  { value: 0, label: 'Каждое измерение' },
+  { value: 60, label: 'Среднее за 1 мин' },
+  { value: 300, label: 'Среднее за 5 мин' },
+  { value: 900, label: 'Среднее за 15 мин' },
+  { value: 1800, label: 'Среднее за 30 мин' },
+  { value: 3600, label: 'Среднее за 1 ч' },
 ];
 
 const PRESETS = [
-  { label: '24 h', hours: 24 },
-  { label: '7 days', hours: 24 * 7 },
-  { label: '30 days', hours: 24 * 30 },
+  { label: 'Последние 24 ч', hours: 24 },
+  { label: '7 дней', hours: 24 * 7 },
+  { label: '30 дней', hours: 24 * 30 },
 ];
 
 // <input type="datetime-local"> works in local time without a zone.
@@ -57,12 +57,12 @@ export default function ExportPanel({ devices }: Props) {
     const end = new Date(range.end);
 
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      setError('Set both dates.');
+      setError('Укажите обе даты.');
       return;
     }
 
     if (end <= start) {
-      setError('The end must be after the start.');
+      setError('Дата окончания должна быть позже даты начала.');
       return;
     }
 
@@ -84,7 +84,7 @@ export default function ExportPanel({ devices }: Props) {
 
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        setError(body?.detail ?? `Export failed (${response.status}).`);
+        setError(body?.detail ?? `Не удалось выполнить экспорт (${response.status}).`);
         return;
       }
 
@@ -100,7 +100,7 @@ export default function ExportPanel({ devices }: Props) {
 
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setError('No connection to the server.');
+      setError('Нет связи с сервером.');
     } finally {
       setBusy(false);
     }
@@ -110,9 +110,9 @@ export default function ExportPanel({ devices }: Props) {
     <section className="chart-panel export-panel">
       <div className="chart-panel__header">
         <div>
-          <h3 className="chart-panel__title">Export</h3>
+          <h3 className="chart-panel__title">Экспорт</h3>
           <p className="chart-panel__subtitle">
-            Temperature table for a period, opens in Excel
+            Таблица температур за период, открывается в Excel
           </p>
         </div>
       </div>
@@ -125,14 +125,14 @@ export default function ExportPanel({ devices }: Props) {
             className="export-panel__preset"
             onClick={() => setRange(rangeEndingNow(preset.hours))}
           >
-            Last {preset.label}
+            {preset.label}
           </button>
         ))}
       </div>
 
       <div className="export-panel__fields">
         <label className="export-panel__field">
-          <span>From</span>
+          <span>С</span>
           <input
             type="datetime-local"
             value={range.start}
@@ -141,7 +141,7 @@ export default function ExportPanel({ devices }: Props) {
         </label>
 
         <label className="export-panel__field">
-          <span>To</span>
+          <span>По</span>
           <input
             type="datetime-local"
             value={range.end}
@@ -150,7 +150,7 @@ export default function ExportPanel({ devices }: Props) {
         </label>
 
         <label className="export-panel__field">
-          <span>Values</span>
+          <span>Значения</span>
           <select value={step} onChange={(e) => setStep(Number(e.target.value))}>
             {STEPS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -161,9 +161,9 @@ export default function ExportPanel({ devices }: Props) {
         </label>
 
         <label className="export-panel__field">
-          <span>Sensors</span>
+          <span>Датчики</span>
           <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-            <option value="">All sensors</option>
+            <option value="">Все датчики</option>
             {devices.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name} · {d.location}
@@ -178,7 +178,7 @@ export default function ExportPanel({ devices }: Props) {
           onClick={download}
           disabled={busy}
         >
-          {busy ? 'Preparing…' : 'Download CSV'}
+          {busy ? 'Подготовка…' : 'Скачать CSV'}
         </button>
       </div>
 

@@ -8,6 +8,16 @@ interface Props {
   deviceIds: number[];
 }
 
+function plural(n: number, one: string, few: string, many: string): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+
+  return many;
+}
+
 export default function SummaryStats({ deviceIds }: Props) {
   const [, tick] = useState(0);
 
@@ -37,40 +47,52 @@ export default function SummaryStats({ deviceIds }: Props) {
   ).length;
 
   const normalCount = deviceIds.length - alertCount;
+  const hasAlerts = alertCount > 0;
+  const alertWord = plural(alertCount, 'тревога', 'тревоги', 'тревог');
 
   return (
     <section className="summary-stats">
       <div className="stat-card">
-        <span className="stat-card__label">Monitored</span>
+        <span className="stat-card__label">Датчики</span>
         <span className="stat-card__value">{deviceIds.length}</span>
-        <span className="stat-card__hint">active fridges</span>
+        <span className="stat-card__hint">активных датчиков</span>
       </div>
 
       <div className="stat-card stat-card--accent">
-        <span className="stat-card__label">Fleet average</span>
+        <span className="stat-card__label">Средняя температура</span>
         <span className="stat-card__value">{formatTemperature(fleetAvg)}</span>
-        <span className="stat-card__hint">current mean</span>
+        <span className="stat-card__hint">среднее сейчас</span>
       </div>
 
       <div className="stat-card">
-        <span className="stat-card__label">Range</span>
+        <span className="stat-card__label">Диапазон</span>
         <span className="stat-card__value stat-card__value--small">
           {min !== undefined && max !== undefined
-            ? `${min.toFixed(1)} – ${max.toFixed(1)}°C`
+            ? `${min.toFixed(1)} – ${max.toFixed(1)} °C`
             : '—'}
         </span>
-        <span className="stat-card__hint">min / max</span>
+        <span className="stat-card__hint">минимум / максимум</span>
       </div>
 
-      <div className="stat-card">
-        <span className="stat-card__label">Status</span>
-        <span className="stat-card__value stat-card__value--small">
-          <span className="stat-card__ok">{normalCount} OK</span>
-          {alertCount > 0 && (
-            <span className="stat-card__alert"> · {alertCount} alert</span>
+      <div className={`stat-card${hasAlerts ? ' stat-card--alert' : ''}`}>
+        <span className="stat-card__label">Статус</span>
+        <span className="stat-card__value stat-card__value--small stat-card__value--split">
+          {hasAlerts ? (
+            <>
+              <span className="stat-card__alert">
+                {alertCount} {alertWord}
+              </span>
+              <span className="stat-card__ok stat-card__sub">{normalCount} в норме</span>
+            </>
+          ) : (
+            <span className="stat-card__ok">Тревог нет</span>
           )}
         </span>
-        <span className="stat-card__hint">against each chamber's limits</span>
+        <span className="stat-card__hint">
+          {hasAlerts
+            ? 'Есть отклонения от порогов'
+            : 'Все датчики в пределах порогов'}
+        </span>
       </div>
     </section>
   );

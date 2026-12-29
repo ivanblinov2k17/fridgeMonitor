@@ -5,7 +5,7 @@ import { getSettings, setPollInterval } from '../../api/settings';
 import type { AppSettings } from '../../api/settings';
 
 function describeInterval(seconds: number): string {
-  return seconds === 1 ? 'every second' : `every ${seconds} seconds`;
+  return seconds === 1 ? 'каждую секунду' : `каждые ${seconds} с`;
 }
 
 export default function SettingsPanel() {
@@ -21,7 +21,7 @@ export default function SettingsPanel() {
         if (!cancelled) setSettings(loaded);
       })
       .catch(() => {
-        if (!cancelled) setError('Could not load settings.');
+        if (!cancelled) setError('Не удалось загрузить настройки.');
       });
 
     return () => {
@@ -36,24 +36,27 @@ export default function SettingsPanel() {
     try {
       setSettings(await setPollInterval(seconds));
     } catch {
-      setError('Could not save. Is the backend reachable?');
+      setError('Не удалось сохранить. Проверьте связь с сервером.');
     } finally {
       setSaving(false);
     }
   }
 
+  const bucketMinutes = settings ? Math.round(settings.rollup_bucket_seconds / 60) : 0;
+
   return (
     <section className="chart-panel settings-panel">
       <div className="chart-panel__header">
         <div>
-          <h3 className="chart-panel__title">Polling</h3>
+          <h3 className="chart-panel__title">Опрос датчиков</h3>
           <p className="chart-panel__subtitle">
-            How often every sensor is read. Takes effect on the next reading.
+            Как часто считываются показания всех датчиков. Изменение вступит в силу
+            при следующем опросе.
           </p>
         </div>
       </div>
 
-      {!settings && !error && <p className="settings-panel__hint">Loading…</p>}
+      {!settings && !error && <p className="settings-panel__hint">Загрузка…</p>}
 
       {settings && (
         <>
@@ -70,17 +73,16 @@ export default function SettingsPanel() {
                 disabled={saving}
                 onClick={() => change(seconds)}
               >
-                {seconds} s
+                {seconds} с
               </button>
             ))}
           </div>
 
           <p className="settings-panel__hint">
-            Reading {describeInterval(settings.poll_interval_seconds)}. Raw
-            readings are kept {settings.raw_retention_days} days, then
-            summarised into {Math.round(settings.rollup_bucket_seconds / 60)}
-            -minute buckets with the lowest, average and highest value, which
-            are kept for good.
+            Сейчас датчики опрашиваются {describeInterval(settings.poll_interval_seconds)}.
+            Исходные показания хранятся {settings.raw_retention_days} дн., затем
+            сводятся в интервалы по {bucketMinutes} мин с минимальным, средним и
+            максимальным значением — они хранятся бессрочно.
           </p>
         </>
       )}

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from sqlalchemy import inspect, text
+from sqlalchemy import event, inspect, text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     create_async_engine,
@@ -10,10 +10,34 @@ from sqlalchemy.ext.asyncio import (
 from app.core.config import settings
 
 
+_engine_options = {}
+
+if settings.DATABASE_URL.startswith("sqlite"):
+    _engine_options["connect_args"] = {"timeout": 30}
+
+
 engine = create_async_engine(
     settings.DATABASE_URL,
-    echo=False
+    echo=False,
+    **_engine_options
 )
+
+
+if settings.DATABASE_URL.startswith("sqlite"):
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _set_sqlite_pragmas(dbapi_connection, connection_record):
+
+        cursor = dbapi_connection.cursor()
+
+        try:
+            # Large exports group and sort hundreds of thousands of rows.
+            # Keeping SQLite's temporary b-trees in RAM avoids depending on
+            # a writable OS temp directory and makes those queries faster.
+            cursor.execute("PRAGMA temp_store = MEMORY")
+            cursor.execute("PRAGMA busy_timeout = 30000")
+        finally:
+            cursor.close()
 
 
 AsyncSessionLocal = async_sessionmaker(

@@ -66,7 +66,7 @@ export default function ChamberDetail({ device, onSaved, onClose }: Props) {
     ? alarmLabel(alarm)
     : isFault(sensorStatus)
       ? statusLabel(sensorStatus)
-      : 'Normal';
+      : 'В норме';
 
   const meta = [
     device.location,
@@ -121,8 +121,10 @@ export default function ChamberDetail({ device, onSaved, onClose }: Props) {
         <div className="device-dialog__body">
           <DeviceChart
             deviceId={device.id}
-            title="Температура за последний час"
+            title="Температура"
             subtitle="Показания датчика и среднее значение"
+            minLimit={device.min_temp ?? null}
+            maxLimit={device.max_temp ?? null}
           />
 
           <LimitsPanel device={device} onSaved={onSaved} />

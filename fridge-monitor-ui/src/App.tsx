@@ -192,7 +192,7 @@ export default function App() {
               <AverageChart deviceIds={deviceIds} />
               <ExportPanel devices={devices} />
               <SettingsPanel />
-              <EventLog />
+              <EventLog onSelectDevice={setSelectedId} />
             </section>
           )}
 

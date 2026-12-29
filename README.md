@@ -141,6 +141,31 @@ On Windows `cmd`, `set POLLER=mock` first. Other settings: `MODBUS_HOST`,
 To check the hardware without the stack, `tools/mv110_scan.py` finds the
 module addresses and `tools/mv110_probe.py` prints one module's readings.
 
+### Много демо-данных (неделя истории)
+
+Мок-поллер пишет одно показание раз в несколько секунд, поэтому свежая
+база показывает только последние минуты. Скрипт
+`backend/scripts/seed_mock_history.py` заполняет мок-устройства
+(`unit IS NULL`) историей за неделю: показания, выходы за пороги и обрывы
+датчиков (дырки на графике). Реальные датчики не затрагиваются.
+
+```
+cd backend
+.venv\Scripts\python.exe scripts\seed_mock_history.py
+```
+
+По умолчанию: 7 дней, шаг 30 с, существующая история мок-устройств
+заменяется (повторный запуск даёт тот же чистый результат). Параметры:
+`--days 7`, `--interval 5` (плотность как у поллера, около 1,2 млн строк),
+`--keep` (дописать, не удаляя старое), `--no-events` (без аварий),
+`--seed 42`, `--db путь`.
+
+На Render диск контейнера эфемерный, поэтому в `render.yaml` включены
+`MOCK_HISTORY_DAYS=7` и `MOCK_HISTORY_INTERVAL_SECONDS=30`: при старте с
+пустой базой бэкенд сам заливает неделю истории (если у мок-устройств уже
+есть показания, ничего не перезаписывается). Локально это поведение
+включается теми же переменными в `backend/.env`.
+
 ## Оповещения на почту (Yandex SMTP)
 
 При переходе камеры в аварию (выход за настроенные пороги или неисправность
@@ -266,7 +291,7 @@ SMTP не затрагиваются:
 
 ```
 cd backend
-.venv\Scripts\python.exe -m unittest discover -s tests -v
+.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
 ```
 
 Фронтенд — Vitest (утилиты, стор, схема, переподключение WebSocket):

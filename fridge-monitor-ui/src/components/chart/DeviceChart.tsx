@@ -1,73 +1,307 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import uPlot from 'uplot';
 
+import { getDeviceHistory } from '../../api/temperatures';
 import temperatureStore from '../../store';
 import { buildChartAxes } from '../../utils/chartTheme';
+import { parseTimestamp } from '../../utils/timestamp';
 
+import type { HistoryPoint } from '../../api/temperatures';
 import type { TemperaturePoint } from '../../types/temperature';
 
+import './DeviceChart.css';
+
 const HOUR_SECONDS = 3600;
+const CHART_HEIGHT = 280;
+
+const TEMPERATURE_COLOR = '#2563eb';
+const AVERAGE_COLOR = '#f59e0b';
+const MIN_LIMIT_COLOR = '#0ea5e9';
+const MAX_LIMIT_COLOR = '#ef4444';
+
+type PeriodKey = '1h' | '6h' | '24h' | '7d';
+
+interface PeriodOption {
+  key: PeriodKey;
+  label: string;
+  hours: number;
+}
+
+const PERIODS: readonly PeriodOption[] = [
+  { key: '1h', label: '1 ч', hours: 1 },
+  { key: '6h', label: '6 ч', hours: 6 },
+  { key: '24h', label: '24 ч', hours: 24 },
+  { key: '7d', label: '7 дн', hours: 168 },
+];
+
+function periodHours(key: PeriodKey): number {
+  return PERIODS.find((option) => option.key === key)?.hours ?? 1;
+}
 
 interface Props {
   deviceId: number;
   title: string;
   subtitle?: string;
   badge?: string;
+  minLimit?: number | null;
+  maxLimit?: number | null;
 }
 
-function toUPlotData(points: TemperaturePoint[]): uPlot.AlignedData {
-  const times = new Float64Array(points.length);
-  const temperatures = new Float64Array(points.length);
+interface Limits {
+  min: number | null;
+  max: number | null;
+}
 
+function toPoints(history: HistoryPoint[]): TemperaturePoint[] {
+  return history
+    .map((item) => ({
+      time: parseTimestamp(item.timestamp),
+      temperature: item.temperature,
+    }))
+    .filter(
+      (point) =>
+        Number.isFinite(point.time) && Number.isFinite(point.temperature),
+    )
+    .sort((a, b) => a.time - b.time);
+}
+
+/** Merge two time-sorted lists; on equal timestamps the second one wins. */
+function mergeSortedPoints(
+  base: TemperaturePoint[],
+  extra: TemperaturePoint[],
+): TemperaturePoint[] {
+  if (extra.length === 0) return base;
+  if (base.length === 0) return extra;
+
+  // Live readings normally arrive after everything already fetched.
+  if (extra[0].time > base[base.length - 1].time) {
+    return [...base, ...extra];
+  }
+
+  const merged: TemperaturePoint[] = [];
+  let i = 0;
+  let j = 0;
+
+  while (i < base.length && j < extra.length) {
+    if (base[i].time < extra[j].time) {
+      merged.push(base[i]);
+      i += 1;
+    } else if (base[i].time > extra[j].time) {
+      merged.push(extra[j]);
+      j += 1;
+    } else {
+      merged.push(extra[j]);
+      i += 1;
+      j += 1;
+    }
+  }
+
+  while (i < base.length) {
+    merged.push(base[i]);
+    i += 1;
+  }
+
+  while (j < extra.length) {
+    merged.push(extra[j]);
+    j += 1;
+  }
+
+  return merged;
+}
+
+/** Keep only the last `hours` ending at the newest reading. */
+function clampToWindow(
+  points: TemperaturePoint[],
+  hours: number,
+): TemperaturePoint[] {
+  const last = points.at(-1);
+  if (!last) return [];
+
+  const from = last.time - hours * HOUR_SECONDS * 1000;
+  const firstVisible = points.findIndex((point) => point.time >= from);
+
+  return firstVisible <= 0 ? points : points.slice(firstVisible);
+}
+
+function toUPlotData(points: TemperaturePoint[], limits: Limits): uPlot.AlignedData {
+  const count = points.length;
+  const times = new Float64Array(count);
+  const temperatures = new Float64Array(count);
+
+  let sum = 0;
   points.forEach((point, index) => {
     times[index] = point.time / 1000;
     temperatures[index] = point.temperature;
+    sum += point.temperature;
   });
 
-  return [times, temperatures];
+  const mean = count > 0 ? sum / count : null;
+  const average: (number | null)[] | Float64Array =
+    mean === null
+      ? new Array<number | null>(count).fill(null)
+      : new Float64Array(count).fill(mean);
+
+  // Only columns for limits that are actually set, so the legend and the
+  // y-axis do not get empty "threshold" entries for a chamber without them.
+  const columns: (Float64Array | (number | null)[])[] = [
+    times,
+    temperatures,
+    average,
+  ];
+
+  if (limits.min != null) columns.push(new Float64Array(count).fill(limits.min));
+  if (limits.max != null) columns.push(new Float64Array(count).fill(limits.max));
+
+  return columns as uPlot.AlignedData;
 }
 
-function computeMean(points: TemperaturePoint[]): number | null {
-  if (points.length === 0) return null;
-  const sum = points.reduce((acc, p) => acc + p.temperature, 0);
-  return sum / points.length;
+function applyChartData(
+  chart: uPlot | null,
+  allPoints: TemperaturePoint[],
+  hours: number,
+  limits: Limits,
+) {
+  if (!chart) return;
+
+  const visible = clampToWindow(allPoints, hours);
+  chart.setData(toUPlotData(visible, limits));
+
+  const last = visible.at(-1);
+  const end = last ? last.time / 1000 : Date.now() / 1000;
+
+  chart.setScale('x', { min: end - hours * HOUR_SECONDS, max: end });
 }
 
-function toUPlotDataWithAverage(points: TemperaturePoint[]): uPlot.AlignedData {
-  const [times, temperatures] = toUPlotData(points);
-  const mean = computeMean(points);
-
-  if (mean === null) {
-    return [times, temperatures];
-  }
-
-  const averageLine = new Float64Array(points.length);
-  averageLine.fill(mean);
-
-  return [times, temperatures, averageLine];
+function formatValue(_u: uPlot, value: number | null): string {
+  return value == null ? '—' : `${value.toFixed(1)}°C`;
 }
 
-function setHourWindow(chart: uPlot, points: TemperaturePoint[]) {
-  const last = points.at(-1);
-  if (!last) return;
-
-  const time = last.time / 1000;
-  chart.setScale('x', { min: time - HOUR_SECONDS, max: time });
-}
-
-export default function DeviceChart({ deviceId, title, subtitle, badge }: Props) {
+export default function DeviceChart({
+  deviceId,
+  title,
+  subtitle,
+  badge,
+  minLimit = null,
+  maxLimit = null,
+}: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const chart = useRef<uPlot | null>(null);
+  // Points returned by the API for the selected period, before live merges.
+  const basePoints = useRef<TemperaturePoint[]>([]);
+  // Points currently shown (base + live readings from the store).
+  const points = useRef<TemperaturePoint[]>([]);
+  const hoursRef = useRef<number>(periodHours('1h'));
+  const limitsRef = useRef<Limits>({ min: minLimit, max: maxLimit });
 
+  const [period, setPeriod] = useState<PeriodKey>('1h');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const hours = periodHours(period);
+
+  // Keep the values read by the store subscription and the fetch effect in
+  // sync with the latest props/state without re-subscribing on every change.
+  useEffect(() => {
+    hoursRef.current = hours;
+  }, [hours]);
+
+  useEffect(() => {
+    limitsRef.current = { min: minLimit, max: maxLimit };
+  }, [minLimit, maxLimit]);
+
+  // Load history for the selected period. The store only keeps one hour, so
+  // longer periods must come from the API.
+  useEffect(() => {
+    let cancelled = false;
+    const requestedHours = periodHours(period);
+    const storePoints = Array.from(temperatureStore.getHistory(deviceId));
+
+    setLoading(true);
+    setError(null);
+
+    basePoints.current = [];
+    // The store already holds the last hour, so the default view can paint
+    // right away while the request refreshes it.
+    points.current = requestedHours === 1 ? storePoints : [];
+    applyChartData(chart.current, points.current, requestedHours, limitsRef.current);
+
+    getDeviceHistory(deviceId, requestedHours)
+      .then((history) => {
+        if (cancelled) return;
+
+        const fetched = toPoints(history);
+        basePoints.current = fetched;
+
+        // Merge with the store so readings that arrived while the request was
+        // in flight are not lost.
+        const live = Array.from(temperatureStore.getHistory(deviceId));
+        points.current = mergeSortedPoints(fetched, live);
+        applyChartData(chart.current, points.current, requestedHours, limitsRef.current);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+
+        setError('Не удалось загрузить историю за выбранный период');
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [deviceId, period]);
+
+  // Chart lifecycle: recreated when the device or its limits change. Points
+  // live in refs so a limits update keeps the loaded history and period.
   useEffect(() => {
     if (!container.current) return;
 
-    const points = temperatureStore.getHistory(deviceId);
+    const activeLimits: Limits = { min: minLimit, max: maxLimit };
+
+    const series: uPlot.Series[] = [
+      { label: 'Время' },
+      {
+        label: 'Температура',
+        stroke: TEMPERATURE_COLOR,
+        width: 2,
+        value: formatValue,
+      },
+      {
+        label: 'Среднее',
+        stroke: AVERAGE_COLOR,
+        width: 2,
+        dash: [6, 4],
+        points: { show: false },
+        value: formatValue,
+      },
+    ];
+
+    if (activeLimits.min != null) {
+      series.push({
+        label: 'Нижний порог',
+        stroke: MIN_LIMIT_COLOR,
+        width: 1.5,
+        dash: [4, 4],
+        points: { show: false },
+        value: formatValue,
+      });
+    }
+
+    if (activeLimits.max != null) {
+      series.push({
+        label: 'Верхний порог',
+        stroke: MAX_LIMIT_COLOR,
+        width: 1.5,
+        dash: [4, 4],
+        points: { show: false },
+        value: formatValue,
+      });
+    }
 
     const options: uPlot.Options = {
       width: container.current.clientWidth,
-      height: 280,
+      height: CHART_HEIGHT,
       scales: {
         x: { time: true },
         y: { auto: true },
@@ -82,36 +316,23 @@ export default function DeviceChart({ deviceId, title, subtitle, badge }: Props)
         show: true,
         live: true,
       },
-      series: [
-        {},
-        {
-          label: 'Temperature',
-          stroke: '#2563eb',
-          width: 2,
-          value: (_u, v) => (v == null ? '—' : `${v.toFixed(1)}°C`),
-        },
-        {
-          label: 'Average',
-          stroke: '#f59e0b',
-          width: 2,
-          dash: [6, 4],
-          points: { show: false },
-          value: (_u, v) => (v == null ? '—' : `${v.toFixed(1)}°C`),
-        },
-      ],
+      series,
     };
 
-    chart.current = new uPlot(
+    const instance = new uPlot(
       options,
-      toUPlotDataWithAverage(points),
+      toUPlotData([], activeLimits),
       container.current,
     );
-
-    setHourWindow(chart.current, points);
+    chart.current = instance;
+    applyChartData(instance, points.current, hoursRef.current, activeLimits);
 
     const resizeObserver = new ResizeObserver(() => {
       if (container.current && chart.current) {
-        chart.current.setSize({ width: container.current.clientWidth, height: 280 });
+        chart.current.setSize({
+          width: container.current.clientWidth,
+          height: CHART_HEIGHT,
+        });
       }
     });
     resizeObserver.observe(container.current);
@@ -119,10 +340,12 @@ export default function DeviceChart({ deviceId, title, subtitle, badge }: Props)
     const unsubscribe = temperatureStore.changed.subscribe((id) => {
       if (id !== deviceId) return;
 
-      const history = temperatureStore.getHistory(deviceId);
-      chart.current?.setData(toUPlotDataWithAverage(history));
+      const live = Array.from(temperatureStore.getHistory(deviceId));
+      const merged = mergeSortedPoints(basePoints.current, live);
+      points.current = merged;
+
       if (chart.current) {
-        setHourWindow(chart.current, history);
+        applyChartData(chart.current, merged, hoursRef.current, limitsRef.current);
       }
     });
 
@@ -132,18 +355,59 @@ export default function DeviceChart({ deviceId, title, subtitle, badge }: Props)
       chart.current?.destroy();
       chart.current = null;
     };
-  }, [deviceId]);
+  }, [deviceId, minLimit, maxLimit]);
 
   return (
-    <div className="chart-panel">
-      <div className="chart-panel__header">
-        <div>
+    <div className="chart-panel device-chart">
+      <div className="chart-panel__header device-chart__header">
+        <div className="device-chart__heading">
           <h3 className="chart-panel__title">{title}</h3>
           {subtitle && <p className="chart-panel__subtitle">{subtitle}</p>}
         </div>
-        {badge && <span className="chart-panel__badge">{badge}</span>}
+
+        <div className="device-chart__controls">
+          {badge && <span className="chart-panel__badge">{badge}</span>}
+
+          <div
+            className="device-chart__periods"
+            role="group"
+            aria-label="Период отображения"
+          >
+            {PERIODS.map((option) => {
+              const active = option.key === period;
+
+              return (
+                <button
+                  key={option.key}
+                  type="button"
+                  className={`device-chart__period${
+                    active ? ' device-chart__period--active' : ''
+                  }`}
+                  aria-pressed={active}
+                  onClick={() => setPeriod(option.key)}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
-      <div className="chart-panel__canvas chart-canvas" ref={container} />
+
+      <div className="device-chart__status" aria-live="polite">
+        {error ? (
+          <span className="device-chart__note device-chart__note--error">
+            {error}
+          </span>
+        ) : loading ? (
+          <span className="device-chart__note">Загрузка…</span>
+        ) : null}
+      </div>
+
+      <div
+        className="chart-panel__canvas chart-canvas device-chart__canvas"
+        ref={container}
+      />
     </div>
   );
 }

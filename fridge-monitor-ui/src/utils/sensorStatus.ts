@@ -3,21 +3,21 @@ import type { SensorStatus } from '../types/temperature';
 import type { TempStatus } from './temperature';
 
 const LABELS: Record<string, string> = {
-  not_ready: 'Starting…',
-  disabled: 'Sensor off',
+  not_ready: 'Запуск…',
+  disabled: 'Датчик выключен',
   // The module's own measuring range, not the limits set for the chamber.
-  too_high: 'Above range',
-  too_low: 'Below range',
-  short_circuit: 'Sensor short',
-  open_circuit: 'Sensor break',
-  adc_failure: 'ADC failure',
-  calibration: 'Calibration error',
-  cold_junction: 'Cold junction',
-  invalid: 'Invalid value',
-  no_link: 'No link',
+  too_high: 'Выше диапазона',
+  too_low: 'Ниже диапазона',
+  short_circuit: 'КЗ датчика',
+  open_circuit: 'Обрыв датчика',
+  adc_failure: 'Сбой АЦП',
+  calibration: 'Ошибка калибровки',
+  cold_junction: 'Ошибка холодного спая',
+  invalid: 'Некорректное значение',
+  no_link: 'Нет связи',
   // Limits configured for this chamber.
-  above_limit: 'Too warm',
-  below_limit: 'Too cold',
+  above_limit: 'Слишком тепло',
+  below_limit: 'Слишком холодно',
 };
 
 export function isFault(status: SensorStatus): boolean {
@@ -25,7 +25,7 @@ export function isFault(status: SensorStatus): boolean {
 }
 
 export function statusLabel(status: SensorStatus): string {
-  return LABELS[status] ?? 'Fault';
+  return LABELS[status] ?? 'Авария';
 }
 
 // Not ready / switched off are not alarms by themselves.
@@ -45,5 +45,5 @@ export function alarmLevel(alarm: string | null | undefined): TempStatus {
 }
 
 export function alarmLabel(alarm: string): string {
-  return LABELS[alarm] ?? 'Alarm';
+  return LABELS[alarm] ?? 'Авария';
 }

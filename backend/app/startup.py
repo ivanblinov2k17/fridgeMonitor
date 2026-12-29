@@ -37,6 +37,27 @@ async def startup():
         async with AsyncSessionLocal() as db:
             await seed_devices(db)
 
+        if settings.MOCK_HISTORY_DAYS > 0:
+
+            from app.services.mock_history import ensure_mock_history
+
+            try:
+                seeded = await asyncio.to_thread(
+                    ensure_mock_history,
+                    database_url=settings.DATABASE_URL,
+                    days=settings.MOCK_HISTORY_DAYS,
+                    interval=settings.MOCK_HISTORY_INTERVAL_SECONDS,
+                    seed=settings.MOCK_HISTORY_SEED,
+                    logger=log.info,
+                )
+                if seeded:
+                    log.info(
+                        "Seeded %s day(s) of mock history",
+                        settings.MOCK_HISTORY_DAYS,
+                    )
+            except Exception:
+                log.exception("Could not seed mock history on startup")
+
     asyncio.create_task(run())
 
     from app.services.retention import run as run_retention

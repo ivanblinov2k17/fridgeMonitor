@@ -15,14 +15,16 @@ export default function Header({ connected }: Props) {
           </svg>
         </div>
         <div>
-          <h1 className="dashboard-header__title">Fridge Monitor</h1>
-          <p className="dashboard-header__subtitle">Real-time cold storage temperature tracking</p>
+          <h1 className="dashboard-header__title">Монитор холодильных камер</h1>
+          <p className="dashboard-header__subtitle">
+            Мониторинг температуры холодильных камер в реальном времени
+          </p>
         </div>
       </div>
 
       <div className={`dashboard-header__connection${connected ? ' dashboard-header__connection--live' : ''}`}>
         <span className="dashboard-header__dot" />
-        {connected ? 'Live' : 'Reconnecting…'}
+        {connected ? 'В сети' : 'Переподключение…'}
       </div>
     </header>
   );

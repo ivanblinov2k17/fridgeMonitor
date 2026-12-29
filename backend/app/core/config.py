@@ -15,6 +15,16 @@ class Settings(BaseSettings):
 
     DEFAULT_DEVICES_COUNT: int = 10
 
+    # Demo history seeded when mock devices have no readings yet. 0 keeps
+    # the old behaviour (only live mock readings). On Render the SQLite file
+    # is ephemeral, so setting 7 gives a fresh deploy a full week of charts
+    # right away; an existing database with mock readings is left alone.
+    MOCK_HISTORY_DAYS: float = 0.0
+
+    MOCK_HISTORY_INTERVAL_SECONDS: int = 30
+
+    MOCK_HISTORY_SEED: int = 42
+
     # Where readings come from: "mock" (random numbers, for the demo) or
     # "modbus" (MV110 modules behind an MKON gateway).
     POLLER: str = "mock"

@@ -199,6 +199,7 @@
 .fridge-card {
   all: unset;
   box-sizing: border-box;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -232,9 +233,12 @@
 }
 
 .fridge-card__name {
+  min-width: 0;
   font-size: 0.85rem;
   font-weight: 600;
+  line-height: 1.3;
   color: var(--text-h);
+  overflow-wrap: anywhere;
 }
 
 .fridge-card__status {
@@ -265,6 +269,8 @@
   font-weight: 600;
   color: var(--text-h);
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .fridge-card__temp--fault {
@@ -286,9 +292,23 @@
 
 .fridge-card__meta {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 2px 8px;
   font-size: 0.72rem;
+  line-height: 1.35;
   color: var(--text);
+}
+
+.fridge-card__location {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fridge-card__source {
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 /* Charts */
@@ -471,10 +491,12 @@
 
 /* Alarm limits */
 .fridge-card__limits {
-  margin-top: 6px;
+  min-width: 0;
   font-size: 0.68rem;
+  line-height: 1.35;
   color: var(--text);
-  opacity: 0.75;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
 }
 
 .limits-panel__row {
@@ -1158,5 +1180,137 @@
 
   .device-dialog__body {
     padding: 16px;
+  }
+}
+
+/* Карточка датчика: текстовая метка состояния, лимиты и приглашение открыть */
+.fridge-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow);
+}
+
+.fridge-card__badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+  color: var(--text-h);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.fridge-card__badge--normal {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+
+.fridge-card__badge--warning {
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.fridge-card__badge--critical {
+  border-color: rgba(220, 38, 38, 0.4);
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
+}
+
+.fridge-card__badge--unknown {
+  border-color: var(--border);
+  background: var(--code-bg);
+  color: var(--text);
+}
+
+.fridge-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.fridge-card__more {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--accent);
+  white-space: nowrap;
+  transition: transform 0.15s;
+}
+
+.fridge-card:hover .fridge-card__more,
+.fridge-card:focus-visible .fridge-card__more {
+  transform: translateX(2px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .fridge-card__badge--normal {
+    color: #34d399;
+  }
+
+  .fridge-card__badge--warning {
+    color: #fbbf24;
+  }
+
+  .fridge-card__badge--critical {
+    color: #f87171;
+  }
+}
+
+/* Сводка: карточка «Статус» заметно выделяется, когда есть тревоги */
+.stat-card--alert {
+  border-color: rgba(217, 119, 6, 0.5);
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.1) 0%, var(--bg) 100%);
+}
+
+.stat-card__value--split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 2px;
+}
+
+.stat-card__value--split .stat-card__alert {
+  font-weight: 700;
+}
+
+.stat-card__sub {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+@media (max-width: 520px) {
+  .fridge-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fridge-card {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fridge-card__more {
+    transition: none;
+  }
+
+  .fridge-card:hover .fridge-card__more,
+  .fridge-card:focus-visible .fridge-card__more {
+    transform: none;
   }
 }

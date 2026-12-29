@@ -60,9 +60,9 @@ export default function AverageChart({ deviceIds }: Props) {
         live: true,
       },
       series: [
-        {},
+        { label: 'Время' },
         {
-          label: 'Fleet average',
+          label: 'Средняя температура',
           stroke: '#10b981',
           width: 2,
           fill: 'rgba(16, 185, 129, 0.08)',
@@ -103,10 +103,10 @@ export default function AverageChart({ deviceIds }: Props) {
     <div className="chart-panel">
       <div className="chart-panel__header">
         <div>
-          <h3 className="chart-panel__title">Fleet Average Temperature</h3>
-          <p className="chart-panel__subtitle">Mean across all monitored fridges</p>
+          <h3 className="chart-panel__title">Средняя температура</h3>
+          <p className="chart-panel__subtitle">Среднее по всем наблюдаемым датчикам</p>
         </div>
-        <span className="chart-panel__badge">Last hour</span>
+        <span className="chart-panel__badge">Последний час</span>
       </div>
       <div className="chart-panel__canvas chart-canvas" ref={container} />
     </div>
