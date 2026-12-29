@@ -40,6 +40,7 @@ export class TemperatureStore {
     device.buffer.clear();
 
     if (points.length === 0) {
+      device.lastTemperature = undefined;
       this.changed.emit(deviceId);
       return;
     }

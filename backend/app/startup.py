@@ -8,6 +8,7 @@ from app.core.database import AsyncSessionLocal
 from app.models.device import Device
 from app.models.event import Event
 from app.models.measurement import Measurement
+from app.models.notification import Notification
 from app.models.rollup import MeasurementRollup
 from app.services.seed import seed_devices
 
@@ -42,6 +43,10 @@ async def startup():
 
     asyncio.create_task(run_retention())
 
+    from app.services.notifications import run as run_notifications
+
+    asyncio.create_task(run_notifications())
+
 
 async def drop_mock_devices(db):
     """Removes the random demo devices once real sensors are polled.
@@ -63,6 +68,11 @@ async def drop_mock_devices(db):
     await db.execute(
         delete(MeasurementRollup).where(MeasurementRollup.device_id.in_(mock_ids))
     )
+
+    # Queued emails point at these events, so they go first.
+    event_ids = select(Event.id).where(Event.device_id.in_(mock_ids))
+
+    await db.execute(delete(Notification).where(Notification.event_id.in_(event_ids)))
 
     await db.execute(delete(Event).where(Event.device_id.in_(mock_ids)))
 

@@ -29,3 +29,58 @@ services:
       # panel's variables reaching compose substitution. Setting CORS_ORIGINS
       # in the panel still overrides it when substitution does work.
       CORS_ORIGINS: ${CORS_ORIGINS:-https://ivanblinov2k17-fridgemonitor-388b.twc1.net,http://localhost:5173}
+
+      POLLER: ${POLLER:-mock}
+
+      MODBUS_HOST: ${MODBUS_HOST:-192.168.1.31}
+
+      MODBUS_PORT: ${MODBUS_PORT:-502}
+
+      MODBUS_TIMEOUT_SECONDS: ${MODBUS_TIMEOUT_SECONDS:-2}
+
+      MODBUS_UNITS: ${MODBUS_UNITS:-2-16}
+
+      DEFAULT_MIN_TEMP: ${DEFAULT_MIN_TEMP:-2}
+
+      DEFAULT_MAX_TEMP: ${DEFAULT_MAX_TEMP:-6}
+
+      ALARM_HYSTERESIS_C: ${ALARM_HYSTERESIS_C:-0.3}
+
+      POLL_INTERVAL_CHOICES: ${POLL_INTERVAL_CHOICES:-1,5,10,30}
+
+      ROLLUP_BUCKET_SECONDS: ${ROLLUP_BUCKET_SECONDS:-300}
+
+      ROLLUP_EVERY_SECONDS: ${ROLLUP_EVERY_SECONDS:-3600}
+
+      RAW_RETENTION_DAYS: ${RAW_RETENTION_DAYS:-14}
+
+      ROLLUP_RETENTION_DAYS: ${ROLLUP_RETENTION_DAYS:-0}
+
+      PRUNE_CHUNK_ROWS: ${PRUNE_CHUNK_ROWS:-5000}
+
+      # Email alerts via Yandex SMTP; same variables as in the panel.
+      SMTP_HOST: ${SMTP_HOST:-smtp.yandex.ru}
+
+      SMTP_PORT: ${SMTP_PORT:-465}
+
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+
+      SMTP_TO: ${SMTP_TO:-}
+
+      SMTP_FROM: ${SMTP_FROM:-}
+
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Fridge Monitor}
+
+      NOTIFY_ON_RECOVERY: ${NOTIFY_ON_RECOVERY:-true}
+
+      ALERT_UTC_OFFSET_HOURS: ${ALERT_UTC_OFFSET_HOURS:-3}
+
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-15}
+
+      SMTP_POLL_SECONDS: ${SMTP_POLL_SECONDS:-5}
+
+      SMTP_MAX_ATTEMPTS: ${SMTP_MAX_ATTEMPTS:-5}
+
+      SMTP_RETRY_BASE_SECONDS: ${SMTP_RETRY_BASE_SECONDS:-30}

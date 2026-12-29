@@ -22,7 +22,7 @@ export default function SummaryStats({ deviceIds }: Props) {
   const temps = deviceIds
     .filter((id) => temperatureStore.getStatus(id) === 'ok')
     .map((id) => temperatureStore.getCurrentTemperature(id))
-    .filter((t) => t !== undefined && t !== 0);
+    .filter((t): t is number => t !== undefined);
 
   const fleetAvg =
     temps.length > 0 ? temps.reduce((a, b) => a + b, 0) / temps.length : undefined;

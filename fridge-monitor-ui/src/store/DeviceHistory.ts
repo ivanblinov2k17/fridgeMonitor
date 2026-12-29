@@ -9,7 +9,7 @@ export default class DeviceHistory {
     readonly buffer =
         new RingBuffer<TemperaturePoint>(3600);
 
-    lastTemperature = 0;
+    lastTemperature: number | undefined = undefined;
 
     // "ok" or a fault key; while faulty lastTemperature is stale.
     status = 'ok';

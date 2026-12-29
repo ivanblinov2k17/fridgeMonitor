@@ -1,3 +1,5 @@
+import re
+
 from pydantic_settings import BaseSettings
 
 
@@ -66,6 +68,50 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed browser origins.
     CORS_ORIGINS: str = "http://localhost:5173"
 
+    # Alerts by email through an external SMTP relay (Yandex for the
+    # customer). Standard library smtplib, so the factory server needs no
+    # extra package. Port 465 is implicit TLS; any other port tries
+    # STARTTLS when the server offers it.
+    SMTP_HOST: str = "smtp.yandex.ru"
+
+    SMTP_PORT: int = 465
+
+    # Full mailbox address used to log in, e.g. fridge-alerts@yandex.ru.
+    # Yandex requires an application password here, not the account one.
+    SMTP_USERNAME: str = ""
+
+    SMTP_PASSWORD: str = ""
+
+    # Sender address; empty means the login, which is what Yandex accepts
+    # unless an alias was verified for the mailbox.
+    SMTP_FROM: str = ""
+
+    SMTP_FROM_NAME: str = "Fridge Monitor"
+
+    # Comma-separated recipients: the shop floor, the manager, a group.
+    SMTP_TO: str = ""
+
+    SMTP_TIMEOUT_SECONDS: float = 15.0
+
+    # How often the outbox is checked for unsent notifications.
+    SMTP_POLL_SECONDS: float = 5.0
+
+    # After this many failed attempts a notification is marked failed and
+    # stays visible in GET /notifications with the last SMTP error.
+    SMTP_MAX_ATTEMPTS: int = 5
+
+    # Delay before the first retry; doubles on every further failure. A
+    # dead relay should not hammer the mailbox once per poll cycle.
+    SMTP_RETRY_BASE_SECONDS: int = 30
+
+    # Send a second email when an alarm ends. Off if only alarms are
+    # wanted; "recovery" is only sent for alarms the service mailed about.
+    NOTIFY_ON_RECOVERY: bool = True
+
+    # Timestamps in the email body are shown in this fixed UTC offset.
+    # Moscow is UTC+3 all year; the dashboard itself uses the browser zone.
+    ALERT_UTC_OFFSET_HOURS: float = 3.0
+
     @property
     def cors_origins_list(self) -> list[str]:
 
@@ -74,6 +120,46 @@ class Settings(BaseSettings):
             for origin in self.CORS_ORIGINS.split(",")
             if origin.strip()
         ]
+
+    @property
+    def smtp_to_list(self) -> list[str]:
+
+        # Commas, semicolons and whitespace all occur in hand-written lists.
+        return [
+            address.strip()
+            for address in re.split(r"[,;\s]+", self.SMTP_TO)
+            if address.strip()
+        ]
+
+    @property
+    def smtp_sender(self) -> str:
+
+        return (self.SMTP_FROM or self.SMTP_USERNAME).strip()
+
+    @property
+    def smtp_missing_fields(self) -> list[str]:
+        """Variables that still need a value before mail can be sent."""
+
+        missing = []
+
+        if not self.SMTP_HOST:
+            missing.append("SMTP_HOST")
+
+        if not self.SMTP_USERNAME:
+            missing.append("SMTP_USERNAME")
+
+        if not self.SMTP_PASSWORD:
+            missing.append("SMTP_PASSWORD")
+
+        if not self.smtp_to_list:
+            missing.append("SMTP_TO")
+
+        return missing
+
+    @property
+    def notifications_enabled(self) -> bool:
+
+        return not self.smtp_missing_fields
 
 
     @property
