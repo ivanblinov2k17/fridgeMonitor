@@ -4,23 +4,25 @@ import uPlot from 'uplot';
 
 import { getDeviceHistory } from '../../api/temperatures';
 import temperatureStore from '../../store';
+import {
+  MAX_ZOOM,
+  clampZoom,
+  followLiveZoom,
+  maxZoomForFull,
+  minZoomSpan,
+  zoomLevelFor,
+} from '../../utils/chartZoom';
 import { buildChartAxes } from '../../utils/chartTheme';
 import { parseTimestamp } from '../../utils/timestamp';
 
 import type { HistoryPoint } from '../../api/temperatures';
 import type { TemperaturePoint } from '../../types/temperature';
+import type { TimeWindow } from '../../utils/chartZoom';
 
 import './DeviceChart.css';
 
 const HOUR_SECONDS = 3600;
 const CHART_HEIGHT = 280;
-const MAX_ZOOM = 1000;
-const MIN_ZOOM_SPAN_SECONDS = 120;
-
-interface TimeWindow {
-  min: number;
-  max: number;
-}
 
 interface AppliedWindow {
   full: TimeWindow;
@@ -168,27 +170,14 @@ function toUPlotData(points: TemperaturePoint[], limits: Limits): uPlot.AlignedD
   return columns as uPlot.AlignedData;
 }
 
-function clampZoom(zoom: TimeWindow | null, full: TimeWindow): TimeWindow | null {
-  if (!zoom) return null;
+function fullWindowFor(
+  visible: TemperaturePoint[],
+  hours: number,
+): TimeWindow {
+  const last = visible.at(-1);
+  const end = last ? last.time / 1000 : Date.now() / 1000;
 
-  const fullSpan = full.max - full.min;
-  const minSpan = Math.max(MIN_ZOOM_SPAN_SECONDS, fullSpan / MAX_ZOOM);
-  const span = Math.min(fullSpan, Math.max(minSpan, zoom.max - zoom.min));
-
-  let min = zoom.min;
-  let max = min + span;
-
-  if (min < full.min) {
-    min = full.min;
-    max = min + span;
-  }
-
-  if (max > full.max) {
-    max = full.max;
-    min = max - span;
-  }
-
-  return { min, max };
+  return { min: end - hours * HOUR_SECONDS, max: end };
 }
 
 function applyChartData(
@@ -201,11 +190,11 @@ function applyChartData(
   if (!chart) return null;
 
   const visible = clampToWindow(allPoints, hours);
-  chart.setData(toUPlotData(visible, limits));
+  // resetScales=false keeps uPlot from auto-ranging the x axis to the data
+  // extent on every live tick; the window is set explicitly below.
+  chart.setData(toUPlotData(visible, limits), false);
 
-  const last = visible.at(-1);
-  const end = last ? last.time / 1000 : Date.now() / 1000;
-  const full = { min: end - hours * HOUR_SECONDS, max: end };
+  const full = fullWindowFor(visible, hours);
   const clamped = clampZoom(zoom, full);
 
   chart.setScale('x', clamped ?? full);
@@ -255,7 +244,9 @@ function formatRange(window: TimeWindow): string {
 }
 
 function formatZoomLevel(level: number): string {
-  return level >= 100 ? String(Math.round(level)) : level.toFixed(1);
+  if (level < 100) return level.toFixed(1);
+
+  return String(Math.round(level)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
 export default function DeviceChart({
@@ -292,12 +283,7 @@ export default function DeviceChart({
     zoomWindowRef.current = applied.zoom;
     setFullWindow(applied.full);
     setVisibleWindow(applied.zoom);
-    setZoomLevel(
-      applied.zoom
-        ? (applied.full.max - applied.full.min) /
-            (applied.zoom.max - applied.zoom.min)
-        : 1,
-    );
+    setZoomLevel(zoomLevelFor(applied.zoom, applied.full));
   }
 
   function resetZoom() {
@@ -491,10 +477,7 @@ export default function DeviceChart({
         2,
         Math.max(0.5, Math.exp(event.deltaY * sensitivity)),
       );
-      const minSpan = Math.max(
-        MIN_ZOOM_SPAN_SECONDS,
-        fullSpan / MAX_ZOOM,
-      );
+      const minSpan = minZoomSpan(full);
       const newSpan = Math.min(
         fullSpan,
         Math.max(minSpan, (current.max - current.min) * factor),
@@ -529,13 +512,12 @@ export default function DeviceChart({
         setZoomLevel(1);
         currentChart.setScale('x', full);
       } else {
-        const window = clampZoom({ min, max }, full) ?? { min, max };
-        zoomWindowRef.current = window;
-        setVisibleWindow(window);
-        setZoomLevel(
-          Math.min(MAX_ZOOM, fullSpan / (window.max - window.min)),
-        );
-        currentChart.setScale('x', window);
+        const nextWindow =
+          clampZoom({ min, max }, full) ?? { min, max };
+        zoomWindowRef.current = nextWindow;
+        setVisibleWindow(nextWindow);
+        setZoomLevel(Math.min(MAX_ZOOM, fullSpan / (nextWindow.max - nextWindow.min)));
+        currentChart.setScale('x', nextWindow);
       }
     }
 
@@ -566,20 +548,15 @@ export default function DeviceChart({
 
       if (chart.current) {
         // If the user is watching the live edge while zoomed, keep following
-        // new readings; an older window stays fixed for inspection.
-        let zoom = zoomWindowRef.current;
-        const previousFull = fullWindowRef.current;
-        const newest = merged.at(-1);
-
-        if (zoom && previousFull && newest) {
-          const newEnd = newest.time / 1000;
-          const span = zoom.max - zoom.min;
-
-          if (previousFull.max - zoom.max <= span * 0.02) {
-            const shift = Math.max(0, newEnd - previousFull.max);
-            zoom = { min: zoom.min + shift, max: zoom.max + shift };
-          }
-        }
+        // new readings; an older window stays fixed for inspection. Live
+        // updates never reset the zoom.
+        const visible = clampToWindow(merged, hoursRef.current);
+        const nextFull = fullWindowFor(visible, hoursRef.current);
+        const zoom = followLiveZoom(
+          zoomWindowRef.current,
+          fullWindowRef.current,
+          nextFull,
+        );
 
         syncWindows(
           applyChartData(
@@ -605,12 +582,7 @@ export default function DeviceChart({
 
   const showEmpty = !loading && !error && !hasData;
   const zoomed = visibleWindow != null && zoomLevel > 1.01;
-  const fullSpanForZoom = fullWindow ? fullWindow.max - fullWindow.min : 0;
-  const maxZoomForPeriod =
-    fullSpanForZoom > 0
-      ? fullSpanForZoom /
-        Math.max(MIN_ZOOM_SPAN_SECONDS, fullSpanForZoom / MAX_ZOOM)
-      : MAX_ZOOM;
+  const maxZoomForPeriod = maxZoomForFull(fullWindow);
   const atMaxZoom = zoomed && zoomLevel >= maxZoomForPeriod * 0.995;
   const shownWindow = visibleWindow ?? fullWindow;
   const rangeText = shownWindow ? formatRange(shownWindow) : '';
