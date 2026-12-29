@@ -444,7 +444,9 @@
 /* Scroll area: the table scrolls inside, header stays pinned. */
 
 .event-log .event-log__scroll {
-  max-height: 420px;
+  /* Fixed height, not max-height: filtering the list must not shrink the
+     section and make the page scroll position jump upwards. */
+  height: 420px;
   overflow: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -885,6 +887,13 @@
   color: var(--event-log-normal);
 }
 
+/* Same outer height as the scroll area (420px + 2px border), so switching
+   to a filter with no matches does not collapse the section. */
+.event-log .event-log__state--filtered {
+  box-sizing: border-box;
+  min-height: 422px;
+}
+
 .event-log .event-log__state-text {
   display: flex;
   flex-direction: column;
@@ -1012,7 +1021,7 @@
   }
 
   .event-log .event-log__scroll {
-    max-height: 420px;
+    height: 420px;
     padding: 8px;
     background: var(--event-log-surface-2);
   }
