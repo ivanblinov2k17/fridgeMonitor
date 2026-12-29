@@ -35,7 +35,9 @@ services:
     ports:
       # Only needed for reaching the API directly, e.g. /docs. The frontend
       # talks to the backend over the compose network, not through this.
-      - "8000:8000"
+      # Bound to localhost by default: Docker publishes ports bypassing UFW,
+      # so a public VPS should expose only the frontend port.
+      - "${API_BIND:-127.0.0.1}:8000:8000"
 
     environment:
 
@@ -48,6 +50,12 @@ services:
       # Real sensors by default: this file is what runs at the factory. On a
       # machine without the hardware start it with POLLER=mock.
       POLLER: ${POLLER:-modbus}
+
+      # Demo history for mock devices on an empty database (0 = off) and
+      # the password protecting device deletion / the secret #admin page.
+      MOCK_HISTORY_DAYS: ${MOCK_HISTORY_DAYS:-0}
+      MOCK_HISTORY_INTERVAL_SECONDS: ${MOCK_HISTORY_INTERVAL_SECONDS:-30}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-fridge-admin}
 
       # MKON gateway in front of the MV110 modules.
       MODBUS_HOST: ${MODBUS_HOST:-192.168.1.31}
