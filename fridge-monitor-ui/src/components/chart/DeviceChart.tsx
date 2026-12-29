@@ -11,8 +11,9 @@ const HOUR_SECONDS = 3600;
 
 interface Props {
   deviceId: number;
-  deviceName?: string;
-  location?: string;
+  title: string;
+  subtitle?: string;
+  badge?: string;
 }
 
 function toUPlotData(points: TemperaturePoint[]): uPlot.AlignedData {
@@ -55,7 +56,7 @@ function setHourWindow(chart: uPlot, points: TemperaturePoint[]) {
   chart.setScale('x', { min: time - HOUR_SECONDS, max: time });
 }
 
-export default function DeviceChart({ deviceId, deviceName, location }: Props) {
+export default function DeviceChart({ deviceId, title, subtitle, badge }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const chart = useRef<uPlot | null>(null);
 
@@ -133,16 +134,14 @@ export default function DeviceChart({ deviceId, deviceName, location }: Props) {
     };
   }, [deviceId]);
 
-  const title = deviceName ?? `Fridge #${deviceId}`;
-
   return (
     <div className="chart-panel">
       <div className="chart-panel__header">
         <div>
           <h3 className="chart-panel__title">{title}</h3>
-          {location && <p className="chart-panel__subtitle">{location}</p>}
+          {subtitle && <p className="chart-panel__subtitle">{subtitle}</p>}
         </div>
-        <span className="chart-panel__badge">Last hour</span>
+        {badge && <span className="chart-panel__badge">{badge}</span>}
       </div>
       <div className="chart-panel__canvas chart-canvas" ref={container} />
     </div>

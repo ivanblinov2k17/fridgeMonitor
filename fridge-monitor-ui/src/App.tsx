@@ -175,13 +175,6 @@ export default function App() {
                 />
               </section>
 
-              {selectedDevice && (
-                <ChamberDetail
-                  device={selectedDevice}
-                  onSaved={applyDeviceUpdate}
-                  onClose={() => setSelectedId(null)}
-                />
-              )}
             </>
           ) : (
             <section className="dashboard-section dashboard-charts">
@@ -191,10 +184,7 @@ export default function App() {
                     key={device.id}
                     device={device}
                     selected={device.id === selectedId}
-                    onSelect={(id) => {
-                      setSelectedId(id);
-                      setTab('plan');
-                    }}
+                    onSelect={setSelectedId}
                   />
                 ))}
               </div>
@@ -204,6 +194,14 @@ export default function App() {
               <SettingsPanel />
               <EventLog />
             </section>
+          )}
+
+          {selectedDevice && (
+            <ChamberDetail
+              device={selectedDevice}
+              onSaved={applyDeviceUpdate}
+              onClose={() => setSelectedId(null)}
+            />
           )}
         </>
       )}

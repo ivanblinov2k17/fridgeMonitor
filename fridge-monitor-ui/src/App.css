@@ -918,90 +918,245 @@
   background: var(--code-bg);
 }
 
-/* Карточка камеры */
-.chamber-detail {
+/* Карточка камеры: модальное окно поверх любой вкладки */
+.device-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 20px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 6, 13, 0.5);
+  backdrop-filter: blur(4px);
+  animation: device-dialog-fade 0.16s ease-out;
 }
 
-.chamber-detail__bar {
+.device-dialog__panel {
+  width: min(920px, 100%);
+  max-height: calc(100svh - 48px);
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  animation: device-dialog-rise 0.2s ease-out;
+}
+
+.device-dialog__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 16px;
-  padding: 14px 18px;
+  padding: 20px 24px;
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
+  border-bottom: 1px solid var(--border);
+  border-radius: 18px 18px 0 0;
 }
 
-.chamber-detail__name {
-  margin: 0;
-  font-size: 1.05rem;
-  color: var(--text-h);
+.device-dialog__heading {
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
-.chamber-detail__where {
-  margin: 2px 0 0;
-  font-size: 0.78rem;
+.device-dialog__eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text);
 }
 
-.chamber-detail__now {
+.device-dialog__name {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.device-dialog__where {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.device-dialog__now {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-left: auto;
 }
 
-.chamber-detail__temp {
-  font-size: 1.5rem;
+.device-dialog__temp {
+  font-size: 1.9rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+  white-space: nowrap;
+}
+
+.device-dialog__temp--warning {
+  color: #d97706;
+}
+
+.device-dialog__temp--critical {
+  color: #dc2626;
+}
+
+.device-dialog__temp--unknown {
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.device-dialog__status {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--code-bg);
   color: var(--text-h);
 }
 
-.chamber-detail__temp--warning {
-  color: #d97706;
+.device-dialog__status--normal {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
 }
 
-.chamber-detail__temp--critical {
-  color: #dc2626;
+.device-dialog__status--warning {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
 }
 
-.chamber-detail__alarm {
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  border: 1px solid var(--border);
-  background: var(--code-bg);
+.device-dialog__status--critical {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.1);
+  color: #b91c1c;
 }
 
-.chamber-detail__alarm--warning {
-  color: #d97706;
+@media (prefers-color-scheme: dark) {
+  .device-dialog__temp--warning {
+    color: #fbbf24;
+  }
+
+  .device-dialog__temp--critical {
+    color: #f87171;
+  }
+
+  .device-dialog__status--normal {
+    color: #34d399;
+  }
+
+  .device-dialog__status--warning {
+    color: #fbbf24;
+  }
+
+  .device-dialog__status--critical {
+    color: #f87171;
+  }
 }
 
-.chamber-detail__alarm--critical {
-  color: #dc2626;
-}
-
-.chamber-detail__close {
+.device-dialog__close {
+  flex-shrink: 0;
   font: inherit;
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   line-height: 1;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--code-bg);
   color: var(--text);
   cursor: pointer;
 }
 
-.chamber-detail__close:hover {
+.device-dialog__close:hover,
+.device-dialog__close:focus-visible {
   color: var(--text-h);
   border-color: var(--accent-border);
+}
+
+.device-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 24px;
+}
+
+/* Внутри окна график и лимиты — части одного целого, а не отдельные карточки. */
+.device-dialog__body > .chart-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@keyframes device-dialog-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes device-dialog-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-dialog,
+  .device-dialog__panel {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .device-dialog {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .device-dialog__panel {
+    width: 100%;
+    max-height: 92svh;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .device-dialog__bar {
+    padding: 16px;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .device-dialog__now {
+    margin-left: 0;
+  }
+
+  .device-dialog__close {
+    margin-left: auto;
+  }
+
+  .device-dialog__body {
+    padding: 16px;
+  }
 }

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import DeviceChart from '../chart/DeviceChart';
 import LimitsPanel from '../dashboard/LimitsPanel';
 import temperatureStore from '../../store';
-import { alarmLabel, alarmLevel, isFault, statusLabel } from '../../utils/sensorStatus';
+import { alarmLabel, alarmLevel, faultLevel, isFault, statusLabel } from '../../utils/sensorStatus';
 import { formatTemperature } from '../../utils/temperature';
 
 import type { Device } from '../../types/temperature';
@@ -16,6 +16,12 @@ interface Props {
 
 export default function ChamberDetail({ device, onSaved, onClose }: Props) {
   const [, tick] = useState(0);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const unsubscribe = temperatureStore.changed.subscribe((id) => {
@@ -25,54 +31,103 @@ export default function ChamberDetail({ device, onSaved, onClose }: Props) {
     return unsubscribe;
   }, [device.id]);
 
+  // The dialog is opened from either tab, so it owns the page while open:
+  // Escape and a click on the dimmed area close it, and the background does
+  // not scroll underneath.
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement as HTMLElement | null;
+
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onCloseRef.current();
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, []);
+
   const temp = temperatureStore.getCurrentTemperature(device.id);
   const sensorStatus = temperatureStore.getStatus(device.id);
   const alarm = temperatureStore.getAlarm(device.id);
 
-  const level = alarmLevel(alarm);
+  const level = isFault(sensorStatus) && !alarm
+    ? faultLevel(sensorStatus)
+    : alarmLevel(alarm);
+
+  const statusText = alarm
+    ? alarmLabel(alarm)
+    : isFault(sensorStatus)
+      ? statusLabel(sensorStatus)
+      : 'Normal';
+
+  const meta = [
+    device.location,
+    device.unit != null ? `модуль ${device.unit}, вход ${device.channel}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <section className="chamber-detail">
-      <div className="chamber-detail__bar">
-        <div>
-          <h2 className="chamber-detail__name">{device.name}</h2>
-          <p className="chamber-detail__where">
-            {device.location}
-            {device.unit != null && ` · модуль ${device.unit}, вход ${device.channel}`}
-          </p>
-        </div>
+    <div
+      className="device-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="device-dialog-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section className="device-dialog__panel">
+        <header className="device-dialog__bar">
+          <div className="device-dialog__heading">
+            <span className="device-dialog__eyebrow">Холодильная камера</span>
+            <h2 className="device-dialog__name" id="device-dialog-title">
+              {device.name}
+            </h2>
+            {meta && <p className="device-dialog__where">{meta}</p>}
+          </div>
 
-        <div className="chamber-detail__now">
-          <span className={`chamber-detail__temp chamber-detail__temp--${level}`}>
-            {isFault(sensorStatus)
-              ? statusLabel(sensorStatus)
-              : formatTemperature(temp)}
-          </span>
-
-          {alarm && (
-            <span className={`chamber-detail__alarm chamber-detail__alarm--${level}`}>
-              {alarmLabel(alarm)}
+          <div className="device-dialog__now">
+            <span className={`device-dialog__temp device-dialog__temp--${level}`}>
+              {isFault(sensorStatus) && !alarm
+                ? statusLabel(sensorStatus)
+                : formatTemperature(temp)}
             </span>
-          )}
+
+            <span className={`device-dialog__status device-dialog__status--${level}`}>
+              {statusText}
+            </span>
+          </div>
+
+          <button
+            ref={closeRef}
+            type="button"
+            className="device-dialog__close"
+            onClick={onClose}
+            aria-label="Закрыть карточку"
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="device-dialog__body">
+          <DeviceChart
+            deviceId={device.id}
+            title="Температура за последний час"
+            subtitle="Показания датчика и среднее значение"
+          />
+
+          <LimitsPanel device={device} onSaved={onSaved} />
         </div>
-
-        <button
-          type="button"
-          className="chamber-detail__close"
-          onClick={onClose}
-          aria-label="Закрыть карточку"
-        >
-          ×
-        </button>
-      </div>
-
-      <DeviceChart
-        deviceId={device.id}
-        deviceName={device.name}
-        location={device.location}
-      />
-
-      <LimitsPanel device={device} onSaved={onSaved} />
-    </section>
+      </section>
+    </div>
   );
 }
