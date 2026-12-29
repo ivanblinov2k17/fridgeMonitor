@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { verifyAdminPassword } from './api/admin';
 import { getDevices } from './api/devices';
 import AverageChart from './components/chart/AverageChart';
 import AddDeviceDialog from './components/dashboard/AddDeviceDialog';
+import AdminGate from './components/dashboard/AdminGate';
 import ChamberTable from './components/dashboard/ChamberTable';
 import ConfirmDeleteDialog from './components/dashboard/ConfirmDeleteDialog';
 import EventLog from './components/dashboard/EventLog';
@@ -21,6 +23,9 @@ import type { Device } from './types/temperature';
 
 import './App.css';
 
+const ADMIN_HASH = '#admin';
+const ADMIN_STORAGE_KEY = 'fridge-admin-password';
+
 function applyStatuses(deviceList: Device[]) {
   for (const device of deviceList) {
     temperatureStore.setStatus(device.id, device.status ?? 'ok');
@@ -36,6 +41,21 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
+  const [adminRoute, setAdminRoute] = useState(
+    () => window.location.hash === ADMIN_HASH,
+  );
+  const [adminPassword, setAdminPassword] = useState<string | null>(() =>
+    window.location.hash === ADMIN_HASH
+      ? window.sessionStorage.getItem(ADMIN_STORAGE_KEY)
+      : null,
+  );
+  const [adminVerified, setAdminVerified] = useState(false);
+  const [adminChecking, setAdminChecking] = useState(
+    () =>
+      window.location.hash === ADMIN_HASH &&
+      Boolean(window.sessionStorage.getItem(ADMIN_STORAGE_KEY)),
+  );
+  const isAdmin = adminRoute && adminVerified;
   const [, tick] = useState(0);
   const devicesRef = useRef<Device[]>([]);
   const hadConnectionRef = useRef(false);
@@ -124,11 +144,75 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    function handleHashChange() {
+      const onAdmin = window.location.hash === ADMIN_HASH;
+      setAdminRoute(onAdmin);
+
+      if (!onAdmin) {
+        setAdminVerified(false);
+        setAdminChecking(false);
+        setAdminPassword(null);
+        return;
+      }
+
+      const stored = window.sessionStorage.getItem(ADMIN_STORAGE_KEY);
+      setAdminPassword(stored);
+      setAdminVerified(false);
+      setAdminChecking(Boolean(stored));
+    }
+
+    window.addEventListener('hashchange', handleHashChange);
+
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  // Re-check a password kept in sessionStorage when the secret page is
+  // reopened in the same browser tab.
+  useEffect(() => {
+    if (!adminRoute) return;
+
+    const stored = window.sessionStorage.getItem(ADMIN_STORAGE_KEY);
+
+    if (!stored) {
+      setAdminChecking(false);
+      return;
+    }
+
+    let cancelled = false;
+    setAdminChecking(true);
+
+    verifyAdminPassword(stored)
+      .then((ok) => {
+        if (cancelled) return;
+
+        if (ok) {
+          setAdminPassword(stored);
+          setAdminVerified(true);
+        } else {
+          window.sessionStorage.removeItem(ADMIN_STORAGE_KEY);
+          setAdminPassword(null);
+          setAdminVerified(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAdminVerified(false);
+      })
+      .finally(() => {
+        if (!cancelled) setAdminChecking(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [adminRoute]);
+
   const selectedDevice = devices.find((d) => d.id === selectedId);
   const deviceIds = useMemo(() => devices.map((d) => d.id), [devices]);
 
   // Delete controls are hidden from the regular dashboard. An administrator
-  // opens the password-protected dialog from an open device card.
+  // opens the password-protected dialog from an open device card, or unlocks
+  // the secret #admin page where the controls are visible.
   useEffect(() => {
     function handleAdminShortcut(event: KeyboardEvent) {
       if (
@@ -140,7 +224,7 @@ export default function App() {
         return;
       }
 
-      if (!selectedDevice) return;
+      if (isAdmin || !selectedDevice) return;
 
       event.preventDefault();
       setSelectedId(null);
@@ -150,7 +234,25 @@ export default function App() {
     window.addEventListener('keydown', handleAdminShortcut);
 
     return () => window.removeEventListener('keydown', handleAdminShortcut);
-  }, [selectedDevice]);
+  }, [selectedDevice, isAdmin]);
+
+  function unlockAdmin(password: string) {
+    window.sessionStorage.setItem(ADMIN_STORAGE_KEY, password);
+    setAdminPassword(password);
+    setAdminVerified(true);
+    setAdminChecking(false);
+  }
+
+  function logoutAdmin() {
+    window.sessionStorage.removeItem(ADMIN_STORAGE_KEY);
+    setAdminPassword(null);
+    setAdminVerified(false);
+  }
+
+  function requestDelete(device: Device) {
+    setSelectedId(null);
+    setDeleteTarget(device);
+  }
 
   // Saving limits returns the device as it now stands, including whether
   // the change opened or cleared an alarm.
@@ -185,9 +287,52 @@ export default function App() {
 
   return (
     <div className="dashboard">
-      <Header connected={connected} />
+      {adminRoute && !adminVerified ? (
+        adminChecking ? (
+          <div className="dashboard-loading">Проверка доступа…</div>
+        ) : (
+          <AdminGate
+            onUnlock={unlockAdmin}
+            onExit={() => {
+              window.location.hash = '';
+            }}
+          />
+        )
+      ) : (
+        <>
+          {isAdmin && (
+            <div className="admin-bar">
+              <span className="admin-bar__badge">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+                Режим администратора
+              </span>
+              <span className="admin-bar__hint">
+                Доступны редактирование и удаление датчиков
+              </span>
+              <button
+                type="button"
+                className="admin-bar__logout"
+                onClick={logoutAdmin}
+              >
+                Выйти из админки
+              </button>
+            </div>
+          )}
 
-      {loading ? (
+          <Header connected={connected} />
+
+          {loading ? (
         <div className="dashboard-loading">Загрузка…</div>
       ) : (
         <>
@@ -232,6 +377,7 @@ export default function App() {
                     selected={device.id === selectedId}
                     onSelect={setSelectedId}
                     onEdit={(item) => setSelectedId(item.id)}
+                    onRequestDelete={isAdmin ? requestDelete : undefined}
                   />
                 ))}
                 <AddFridgeCard onAdd={() => setAdding(true)} />
@@ -249,6 +395,7 @@ export default function App() {
               device={selectedDevice}
               onSaved={applyDeviceUpdate}
               onClose={() => setSelectedId(null)}
+              onRequestDelete={isAdmin ? requestDelete : undefined}
             />
           )}
 
@@ -264,7 +411,10 @@ export default function App() {
               device={deleteTarget}
               onCancel={() => setDeleteTarget(null)}
               onDeleted={handleDeleted}
+              knownPassword={isAdmin ? adminPassword ?? undefined : undefined}
             />
+          )}
+        </>
           )}
         </>
       )}

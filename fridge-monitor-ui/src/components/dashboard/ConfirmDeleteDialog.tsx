@@ -9,13 +9,22 @@ interface Props {
   device: Device;
   onCancel: () => void;
   onDeleted: (deviceId: number) => void;
+  // Supplied by the secret admin page after it has verified the password,
+  // so the admin does not have to type it again for every deletion.
+  knownPassword?: string;
 }
 
-export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Props) {
+export default function ConfirmDeleteDialog({
+  device,
+  onCancel,
+  onDeleted,
+  knownPassword,
+}: Props) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const onCancelRef = useRef(onCancel);
   const busyRef = useRef(busy);
 
@@ -32,7 +41,11 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
     const previousFocus = document.activeElement as HTMLElement | null;
 
     document.body.style.overflow = 'hidden';
-    passwordRef.current?.focus();
+    if (knownPassword) {
+      confirmRef.current?.focus();
+    } else {
+      passwordRef.current?.focus();
+    }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && !busyRef.current) onCancelRef.current();
@@ -50,13 +63,15 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
   async function confirm(event: React.FormEvent) {
     event.preventDefault();
 
-    if (!password || busy) return;
+    const effectivePassword = knownPassword ?? password;
+
+    if (!effectivePassword || busy) return;
 
     setBusy(true);
     setError(null);
 
     try {
-      await deleteDevice(device.id, password);
+      await deleteDevice(device.id, effectivePassword);
       onDeleted(device.id);
     } catch (caught) {
       const detail =
@@ -113,21 +128,23 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
             очередь уведомлений. Восстановить эти данные после удаления нельзя.
           </p>
 
-          <label className="device-form__field">
-            <span>Пароль администратора</span>
-            <input
-              ref={passwordRef}
-              type="password"
-              value={password}
-              autoComplete="off"
-              placeholder="Введите пароль"
-              disabled={busy}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setError(null);
-              }}
-            />
-          </label>
+          {!knownPassword && (
+            <label className="device-form__field">
+              <span>Пароль администратора</span>
+              <input
+                ref={passwordRef}
+                type="password"
+                value={password}
+                autoComplete="off"
+                placeholder="Введите пароль"
+                disabled={busy}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setError(null);
+                }}
+              />
+            </label>
+          )}
 
           {error && (
             <p className="device-form__error" role="alert">
@@ -145,9 +162,10 @@ export default function ConfirmDeleteDialog({ device, onCancel, onDeleted }: Pro
               Отмена
             </button>
             <button
+              ref={confirmRef}
               type="submit"
               className="device-form__danger"
-              disabled={!password || busy}
+              disabled={(!knownPassword && !password) || busy}
             >
               {busy ? 'Удаление…' : 'Удалить навсегда'}
             </button>

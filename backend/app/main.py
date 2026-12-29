@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.api.admin import router as admin_router
 from app.api.devices import router as device_router
 from app.api.events import router as events_router
 from app.api.export import router as export_router
@@ -32,6 +33,7 @@ async def on_startup():
     await startup()
 
 
+app.include_router(admin_router)
 app.include_router(device_router)
 app.include_router(events_router)
 app.include_router(export_router)

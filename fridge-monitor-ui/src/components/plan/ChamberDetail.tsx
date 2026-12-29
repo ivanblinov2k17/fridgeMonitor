@@ -13,12 +13,14 @@ interface Props {
   device: Device;
   onSaved: (device: Device) => void;
   onClose: () => void;
+  onRequestDelete?: (device: Device) => void;
 }
 
 export default function ChamberDetail({
   device,
   onSaved,
   onClose,
+  onRequestDelete,
 }: Props) {
   const [, tick] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -286,6 +288,25 @@ export default function ChamberDetail({
           />
 
           <LimitsPanel device={device} onSaved={onSaved} />
+
+          {onRequestDelete && (
+            <div className="device-dialog__danger">
+              <div>
+                <p className="device-dialog__danger-title">Удаление датчика</p>
+                <p className="device-dialog__danger-hint">
+                  Датчик, его история показаний и журнал аварий будут удалены
+                  безвозвратно. Доступно только в режиме администратора.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="device-dialog__delete"
+                onClick={() => onRequestDelete(device)}
+              >
+                Удалить датчик
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </div>
