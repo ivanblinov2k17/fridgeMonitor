@@ -16,6 +16,7 @@ Environment:
                               done from cron.
     BACKUP_KEEP_COUNT         How many newest backups to keep (default 14).
                               0 disables pruning.
+    BACKUP_COMPRESS           Gzip each backup (default true).
 
 Run inside the project:
     python scripts/backup.py --once
@@ -25,9 +26,11 @@ Run inside the project:
 from __future__ import annotations
 
 import argparse
+import gzip
 import logging
 import math
 import os
+import shutil
 import signal
 import sqlite3
 import threading
@@ -47,6 +50,9 @@ RETRY_SECONDS = 60.0
 
 BACKUP_PREFIX = "fridge-"
 BACKUP_SUFFIX = ".db"
+BACKUP_SUFFIX_GZ = ".db.gz"
+BACKUP_SUFFIXES = (BACKUP_SUFFIX, BACKUP_SUFFIX_GZ)
+BACKUP_COMPRESS_LEVEL = 9
 
 # How many pages to copy per step before yielding the write lock to the
 # polling process, and the pause between steps.
@@ -111,6 +117,23 @@ def parse_keep_count(value: str | int) -> int:
     return count
 
 
+def parse_bool(value: str | bool | int) -> bool:
+    """Reads true/false-style environment values."""
+
+    if isinstance(value, bool):
+        return value
+
+    text = str(value).strip().lower()
+
+    if text in {"1", "true", "yes", "on"}:
+        return True
+
+    if text in {"0", "false", "no", "off"}:
+        return False
+
+    raise ValueError("BACKUP_COMPRESS must be true or false")
+
+
 def _timestamp(now: datetime | None) -> str:
     moment = now or datetime.now(timezone.utc)
 
@@ -120,29 +143,45 @@ def _timestamp(now: datetime | None) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y%m%d-%H%M%S")
 
 
-def _target_path(backup_dir: Path, now: datetime | None) -> Path:
+def _target_path(
+    backup_dir: Path,
+    now: datetime | None,
+    compress: bool,
+) -> Path:
     stem = f"{BACKUP_PREFIX}{_timestamp(now)}"
+    suffix = BACKUP_SUFFIX_GZ if compress else BACKUP_SUFFIX
 
-    target = backup_dir / f"{stem}{BACKUP_SUFFIX}"
+    target = backup_dir / f"{stem}{suffix}"
     counter = 1
 
     while target.exists():
-        target = backup_dir / f"{stem}-{counter}{BACKUP_SUFFIX}"
+        target = backup_dir / f"{stem}-{counter}{suffix}"
         counter += 1
 
     return target
+
+
+def _compress_file(source: Path, target: Path) -> None:
+    with source.open("rb") as source_file:
+        with gzip.open(
+            target,
+            "wb",
+            compresslevel=BACKUP_COMPRESS_LEVEL,
+        ) as target_file:
+            shutil.copyfileobj(source_file, target_file, length=1024 * 1024)
 
 
 def create_backup(
     source: Path | str,
     backup_dir: Path | str,
     now: datetime | None = None,
+    compress: bool = True,
 ) -> Path:
     """Writes a verified snapshot of the SQLite database and returns its path.
 
-    The copy is written to a temporary file, checked with integrity_check
-    and atomically renamed, so a failed/killed run never leaves a file that
-    looks like a valid backup.
+    The copy is written to a temporary file, checked with integrity_check,
+    optionally gzip-compressed, and atomically renamed. A failed/killed run
+    never leaves a file that looks like a valid backup.
     """
 
     source = Path(source)
@@ -153,11 +192,15 @@ def create_backup(
 
     backup_dir.mkdir(parents=True, exist_ok=True)
 
-    target = _target_path(backup_dir, now)
-    temporary = backup_dir / f".{target.name}.tmp"
+    target = _target_path(backup_dir, now, compress)
+    sqlite_tmp = backup_dir / f".{target.name}.sqlite.tmp"
+    output_tmp = (
+        backup_dir / f".{target.name}.tmp" if compress else sqlite_tmp
+    )
 
-    if temporary.exists():
-        temporary.unlink()
+    for temporary in (sqlite_tmp, output_tmp):
+        if temporary.exists():
+            temporary.unlink()
 
     source_conn = sqlite3.connect(str(source), timeout=SQLITE_TIMEOUT_SECONDS)
 
@@ -166,7 +209,7 @@ def create_backup(
             f"PRAGMA busy_timeout = {int(SQLITE_TIMEOUT_SECONDS * 1000)}"
         )
 
-        target_conn = sqlite3.connect(str(temporary))
+        target_conn = sqlite3.connect(str(sqlite_tmp))
 
         try:
             source_conn.backup(
@@ -185,17 +228,19 @@ def create_backup(
             target_conn.commit()
         finally:
             target_conn.close()
+
+        if compress:
+            _compress_file(sqlite_tmp, output_tmp)
+
+        os.replace(output_tmp, target)
     except Exception:
-        temporary.unlink(missing_ok=True)
+        for temporary in {sqlite_tmp, output_tmp}:
+            temporary.unlink(missing_ok=True)
         raise
     finally:
         source_conn.close()
-
-    try:
-        os.replace(temporary, target)
-    except Exception:
-        temporary.unlink(missing_ok=True)
-        raise
+        for temporary in {sqlite_tmp, output_tmp}:
+            temporary.unlink(missing_ok=True)
 
     return target
 
@@ -207,7 +252,8 @@ def prune_backups(
     """Removes all but the newest keep_count backup files.
 
     keep_count <= 0 keeps everything. Only files created by this script
-    (fridge-*.db) are touched; temporary files are ignored.
+    (fridge-*.db and fridge-*.db.gz) are touched; temporary files are
+    ignored.
     """
 
     if keep_count <= 0:
@@ -218,12 +264,15 @@ def prune_backups(
     if not backup_dir.is_dir():
         return []
 
+    candidates = {
+        path
+        for suffix in BACKUP_SUFFIXES
+        for path in backup_dir.glob(f"{BACKUP_PREFIX}*{suffix}")
+        if path.is_file()
+    }
+
     files = sorted(
-        (
-            path
-            for path in backup_dir.glob(f"{BACKUP_PREFIX}*{BACKUP_SUFFIX}")
-            if path.is_file()
-        ),
+        candidates,
         key=lambda path: (path.stat().st_mtime_ns, path.name),
         reverse=True,
     )
@@ -241,10 +290,11 @@ def run_once(
     source: Path | str,
     backup_dir: Path | str,
     keep_count: int,
+    compress: bool = True,
 ) -> tuple[Path, list[Path]]:
     """Creates one backup, prunes old ones, and logs the result."""
 
-    backup = create_backup(source, backup_dir)
+    backup = create_backup(source, backup_dir, compress=compress)
     removed = prune_backups(backup_dir, keep_count)
 
     log.info("Backup saved: %s", backup)
@@ -287,6 +337,7 @@ def run_forever(
     keep_count: int,
     stop_event: threading.Event | None = None,
     wait_for_database: bool = True,
+    compress: bool = True,
 ) -> None:
     """Backup loop for the separate container/service."""
 
@@ -299,7 +350,7 @@ def run_forever(
     while not stop_event.is_set():
 
         try:
-            run_once(source, backup_dir, keep_count)
+            run_once(source, backup_dir, keep_count, compress=compress)
         except Exception:
             log.exception("Backup failed")
 
@@ -337,6 +388,7 @@ def _config_from_env(environ: Mapping[str, str]) -> dict:
         "keep_count": parse_keep_count(
             environ.get("BACKUP_KEEP_COUNT", str(DEFAULT_KEEP_COUNT))
         ),
+        "compress": parse_bool(environ.get("BACKUP_COMPRESS", "true")),
     }
 
 
@@ -377,6 +429,7 @@ def main(argv: list[str] | None = None) -> int:
                 config["source"],
                 config["backup_dir"],
                 config["keep_count"],
+                compress=config["compress"],
             )
             return 0
 
@@ -396,6 +449,7 @@ def main(argv: list[str] | None = None) -> int:
             config["interval"],
             config["keep_count"],
             stop_event=stop_event,
+            compress=config["compress"],
         )
     except Exception:
         log.exception("Backup script failed")

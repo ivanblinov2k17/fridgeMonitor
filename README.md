@@ -247,10 +247,17 @@ python scripts/backup.py --once
 | `BACKUP_DIR` | `./backups` (в compose `/backups`) | Куда складывать копии |
 | `BACKUP_INTERVAL_SECONDS` | `86400` | Пауза между копиями; `0` — один запуск и выход |
 | `BACKUP_KEEP_COUNT` | `14` | Сколько последних копий хранить; `0` — не удалять |
+| `BACKUP_COMPRESS` | `true` | Сжимать копии в `.db.gz`; `false` — писать `.db` |
 
-Восстановление: остановить стек, заменить `backend/data/fridge.db` выбранной
-копией (удалив старые `fridge.db-wal`/`fridge.db-shm`, если есть), запустить
-стек снова.
+По умолчанию копии создаются в `.db.gz`. Для ежемесячного бэкапа в корневом
+`.env` можно задать `BACKUP_INTERVAL_SECONDS=2592000` (30 дней) и, например,
+`BACKUP_KEEP_COUNT=12`. Бэкап делается сразу при запуске сервиса и далее
+через указанный интервал.
+
+Восстановление: остановить стек, распаковать выбранную копию
+(`gzip -dc backups/fridge-....db.gz > backend/data/fridge.db` или 7-Zip на
+Windows), удалить старые `fridge.db-wal`/`fridge.db-shm`, если есть, и
+запустить стек снова.
 
 ## Тесты
 

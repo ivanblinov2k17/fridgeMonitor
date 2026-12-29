@@ -84,11 +84,14 @@ docker-compose -f docker-compose.local.yml up -d --build
   история и настройки.
 - **Резервные копии**: сервис `backup` в `docker-compose.local.yml`
   автоматически делает согласованные копии базы в папку `backups/` на
-  хосте (`fridge-ГГГГММДД-ЧЧММСС.db`), проверяет их целостность и удаляет
-  старые копии. Частота и глубина хранения задаются в корневом `.env`:
+  хосте (`fridge-ГГГГММДД-ЧЧММСС.db.gz`), проверяет их целостность,
+  сжимает и удаляет старые копии. Частота и глубина хранения задаются в
+  корневом `.env`:
   ```env
-  BACKUP_INTERVAL_SECONDS=86400
-  BACKUP_KEEP_COUNT=14
+  # раз в месяц (30 дней)
+  BACKUP_INTERVAL_SECONDS=2592000
+  BACKUP_KEEP_COUNT=12
+  BACKUP_COMPRESS=true
   ```
   `BACKUP_INTERVAL_SECONDS=0` — сделать один бэкап и выйти. Ручной запуск:
   `docker compose -f docker-compose.local.yml run --rm backup python /app/scripts/backup.py --once`.
@@ -96,8 +99,9 @@ docker-compose -f docker-compose.local.yml up -d --build
   переносить на другой диск/NAS или в облако.
 - **Восстановление из копии**: остановите стек
   (`docker compose -f docker-compose.local.yml down`), сохраните текущую
-  `backend/data/fridge.db` на всякий случай, скопируйте выбранный файл из
-  `backups/` на её место, удалите `backend/data/fridge.db-wal` и
+  `backend/data/fridge.db` на всякий случай, распакуйте выбранный архив из
+  `backups/` на её место (`gzip -dc backups/fridge-....db.gz > backend/data/fridge.db`
+  или 7-Zip на Windows), удалите `backend/data/fridge.db-wal` и
   `fridge.db-shm` (если есть) и запустите стек снова (`... up -d`).
 - **Логи**: `docker compose -f docker-compose.local.yml logs -f backend`
   (выход из просмотра — Ctrl+C, система продолжает работать).
