@@ -125,8 +125,9 @@ the MV110 modules on its RS-485 line.
 The Export panel under the charts downloads a temperature table for a
 period (`GET /export/temperatures.csv`): one row per time step, one column
 per sensor, averaged over 1 min to 1 hour or raw. It is written for Excel
-with Russian regional settings (`;`, decimal comma), so it opens with a
-double click. Empty cells are times when the sensor was faulty.
+with Russian regional settings (`;`, decimal comma) and ISO timestamps
+(`YYYY-MM-DD HH:MM:SS`), so it opens with a double click and the time
+column is recognized as dates in any locale. Empty cells are times when the sensor was faulty.
 
 Without the hardware, run the demo data instead:
 

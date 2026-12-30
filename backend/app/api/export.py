@@ -5,8 +5,9 @@ seconds a month is hundreds of thousands of rows, so values are averaged
 over a step chosen by the user; step=0 gives the raw readings.
 
 Formatted for Excel with Russian regional settings, which is what the
-factory runs: ";" between fields, decimal comma, dd.mm.yyyy dates and a
-UTF-8 BOM so Cyrillic sensor names are not garbled.
+factory runs: ";" between fields, decimal comma, ISO yyyy-mm-dd hh:mm:ss
+timestamps (unambiguous for Excel in any locale) and a UTF-8 BOM so
+Cyrillic sensor names are not garbled.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -195,7 +196,7 @@ async def export_temperatures(
 
         lines.append(
             ";".join(
-                [moment.strftime("%d.%m.%Y %H:%M:%S")]
+                [moment.strftime("%Y-%m-%d %H:%M:%S")]
                 + [
                     _number(values[d.id]) if d.id in values else ""
                     for d in devices

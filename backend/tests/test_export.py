@@ -65,7 +65,7 @@ class ExportTests(DatabaseTestCase):
 
         lines = text.lstrip("\ufeff").split("\r\n")
         self.assertEqual(lines[0], 'Time;"ХК №1; ""мороз"" (Зал)"')
-        self.assertEqual(lines[1], "01.01.2026 13:01:00;2,40")
+        self.assertEqual(lines[1], "2026-01-01 13:01:00;2,40")
         self.assertEqual(lines[2], "")
 
     async def test_raw_and_summary_boundary_are_not_double_counted(self):
@@ -115,9 +115,9 @@ class ExportTests(DatabaseTestCase):
 
         lines = response.body.decode("utf-8").lstrip("\ufeff").split("\r\n")
 
-        self.assertIn("01.01.2026 10:00:00;0,00", lines)
-        self.assertIn("01.01.2026 10:05:00;10,00", lines)
-        self.assertNotIn("01.01.2026 10:05:00;15,00", lines)
+        self.assertIn("2026-01-01 10:00:00;0,00", lines)
+        self.assertIn("2026-01-01 10:05:00;10,00", lines)
+        self.assertNotIn("2026-01-01 10:05:00;15,00", lines)
 
     async def test_export_single_device_filters_others(self):
         other = await self.save(
